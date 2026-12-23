@@ -1,0 +1,62 @@
+"""Schemas da movimentacao e das anotacoes da portaria.
+
+O solicitante e o usuario da portaria vem da sessao, nunca do corpo.
+O status muda pelo fluxo (liberar, encerrar), nao por edicao direta.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import Field
+
+from app.models.enums import StatusMovimentacao
+from app.schemas.base import SchemaEntrada, SchemaSaida
+
+
+class MovimentacaoSolicitar(SchemaEntrada):
+    """Pedido de veiculo. Sem destino, motivo ou previsao de retorno."""
+
+    veiculo_id: int
+    motorista_id: int
+
+
+class MovimentacaoLiberar(SchemaEntrada):
+    """Portaria aceita o pedido e registra a saida."""
+
+    hodometro_saida: int = Field(ge=0)
+
+
+class MovimentacaoEncerrar(SchemaEntrada):
+    """Portaria registra o retorno ao patio."""
+
+    hodometro_retorno: int = Field(ge=0)
+
+
+class MovimentacaoSaida(SchemaSaida):
+    id: int
+    veiculo_id: int
+    motorista_id: int
+    usuario_solicitante_id: int
+    usuario_portaria_id: int | None
+    status: StatusMovimentacao
+    solicitada_em: datetime
+    liberada_em: datetime | None
+    encerrada_em: datetime | None
+    hodometro_saida: int | None
+    hodometro_retorno: int | None
+    atrasada: bool
+    criado_em: datetime
+    atualizado_em: datetime
+
+
+class AnotacaoCriar(SchemaEntrada):
+    texto: str = Field(min_length=1, max_length=2000)
+
+
+class AnotacaoSaida(SchemaSaida):
+    id: int
+    movimentacao_id: int
+    usuario_id: int | None
+    texto: str
+    criado_em: datetime
