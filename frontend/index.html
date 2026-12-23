@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Minha Frota</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <h1>Minha Frota</h1>
+      <p class="subtitulo">API v1 &middot; painel operacional</p>
+    </div>
+    <div class="usuario" id="usuario" hidden>
+      <span id="usuario-nome" class="usuario-nome"></span>
+      <span id="usuario-perfil" class="selo"></span>
+      <button id="sair" type="button" class="secundario">Sair</button>
+    </div>
+  </header>
+
+  <nav class="abas" id="abas" hidden>
+    <button type="button" class="aba ativa" data-aba="veiculos">Veiculos</button>
+    <button type="button" class="aba" data-aba="movimentacoes">Movimentacoes</button>
+    <button type="button" class="aba" data-aba="vistorias">Vistorias</button>
+    <button type="button" class="aba" data-aba="abastecimentos">Abastecimentos</button>
+    <button type="button" class="aba" data-aba="ocorrencias">Ocorrencias</button>
+    <button type="button" class="aba" data-aba="manutencoes">Manutencao</button>
+  </nav>
+
+  <main id="conteudo" hidden>
+    <section class="painel ativo" id="aba-veiculos">
+      <div class="cartao">
+        <h2>Veiculos</h2>
+        <div class="grade">
+          <label>Status
+            <select id="filtro-veiculo-status">
+              <option value="">todos</option>
+              <option value="disponivel">disponivel</option>
+              <option value="reservado">reservado</option>
+              <option value="em_uso">em uso</option>
+              <option value="manutencao">manutencao</option>
+              <option value="inativo">inativo</option>
+            </select>
+          </label>
+          <label>Ativo
+            <select id="filtro-veiculo-ativo">
+              <option value="">todos</option>
+              <option value="true">sim</option>
+              <option value="false">nao</option>
+            </select>
+          </label>
+          <label>Placa
+            <input id="filtro-veiculo-placa" type="text" maxlength="7" placeholder="ABC1D23" />
+          </label>
+        </div>
+        <button id="filtrar-veiculos" type="button">Filtrar</button>
+        <table class="tabela">
+          <thead>
+            <tr><th>ID</th><th>Placa</th><th>Marca/Modelo</th><th>Ano</th><th>Hodometro</th><th>Status</th><th>Ativo</th><th>Acoes</th></tr>
+          </thead>
+          <tbody id="corpo-veiculos"></tbody>
+        </table>
+        <div class="paginacao" id="paginacao-veiculos"></div>
+      </div>
+
+      <form class="cartao" id="form-veiculo" data-acao="criarVeiculo">
+        <h2>Novo veiculo</h2>
+        <div class="grade">
+          <label>Placa <input name="placa" required maxlength="7" placeholder="ABC1D23" /></label>
+          <label>Renavam <input name="renavam" maxlength="11" /></label>
+          <label>Marca <input name="marca" required maxlength="60" /></label>
+          <label>Modelo <input name="modelo" required maxlength="80" /></label>
+          <label>Ano fabricacao <input name="ano_fabricacao" type="number" min="1900" /></label>
+          <label>Ano modelo <input name="ano_modelo" type="number" min="1900" /></label>
+          <label>Cor <input name="cor" maxlength="40" /></label>
+          <label>Tipo <input name="tipo" maxlength="40" /></label>
+          <label>Hodometro <input name="hodometro_atual" type="number" min="0" value="0" /></label>
+        </div>
+        <button type="submit">Cadastrar</button>
+      </form>
+    </section>
+
+    <section class="painel" id="aba-movimentacoes">
+      <div class="cartao">
+        <h2>Movimentacoes</h2>
+        <div class="grade">
+          <label>Status
+            <select id="filtro-movimentacao-status">
+              <option value="">todos</option>
+              <option value="reservada">reservada</option>
+              <option value="em_uso">em uso</option>
+              <option value="encerrada">encerrada</option>
+              <option value="cancelada">cancelada</option>
+            </select>
+          </label>
+          <label>Atrasada
+            <select id="filtro-movimentacao-atrasada">
+              <option value="">todas</option>
+              <option value="true">sim</option>
+              <option value="false">nao</option>
+            </select>
+          </label>
+        </div>
+        <button id="filtrar-movimentacoes" type="button">Filtrar</button>
+        <button id="marcar-atrasadas" type="button" class="secundario" data-acao="marcarAtrasadas">Marcar atrasadas</button>
+        <table class="tabela">
+          <thead>
+            <tr><th>ID</th><th>Veiculo</th><th>Motorista</th><th>Status</th><th>Solicitada</th><th>Saida</th><th>Retorno</th><th>Atrasada</th><th>Acoes</th></tr>
+          </thead>
+          <tbody id="corpo-movimentacoes"></tbody>
+        </table>
+        <div class="paginacao" id="paginacao-movimentacoes"></div>
+      </div>
+
+      <form class="cartao" id="form-movimentacao" data-acao="solicitar">
+        <h2>Solicitar veiculo</h2>
+        <p class="nota">A reserva e feita no ato do pedido; a portaria libera a saida.</p>
+        <div class="grade">
+          <label>Veiculo
+            <select name="veiculo_id" data-select-veiculo required></select>
+          </label>
+          <label>Motorista (id)
+            <input name="motorista_id" type="number" min="1" required />
+          </label>
+        </div>
+        <button type="submit">Solicitar</button>
+      </form>
+    </section>
+
+    <section class="painel" id="aba-vistorias">
+      <div class="cartao">
+        <h2>Vistorias</h2>
+        <div class="grade">
+          <label>Movimentacao (id)
+            <input id="vistoria-movimentacao" type="number" min="1" />
+          </label>
+        </div>
+        <button id="carregar-vistorias" type="button">Carregar</button>
+        <table class="tabela">
+          <thead>
+            <tr><th>ID</th><th>Momento</th><th>Pneus</th><th>Luzes</th><th>Fluidos</th><th>Avarias</th><th>Tanque</th><th>Registrada</th></tr>
+          </thead>
+          <tbody id="corpo-vistorias"></tbody>
+        </table>
+      </div>
+
+      <form class="cartao" id="form-vistoria" data-acao="vistoriar">
+        <h2>Novo checklist</h2>
+        <div class="grade">
+          <label>Momento
+            <select name="momento" required>
+              <option value="saida">saida</option>
+              <option value="retorno">retorno</option>
+            </select>
+          </label>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" name="pneus_ok" checked /> Pneus ok?</label>
+          <label><input type="checkbox" name="luzes_ok" checked /> Luzes ok?</label>
+          <label><input type="checkbox" name="fluidos_ok" checked /> Fluidos ok?</label>
+          <label><input type="checkbox" name="tem_avarias" id="vistoria-tem-avarias" /> Tem avarias?</label>
+          <label><input type="checkbox" name="tanque_cheio" id="vistoria-tanque-cheio" checked /> Tanque cheio?</label>
+        </div>
+        <div class="grade">
+          <label id="campo-avarias" hidden>Descricao das avarias (ate 100)
+            <input name="avarias_descricao" maxlength="100" />
+          </label>
+          <label id="campo-fracao" hidden>Fracao do tanque
+            <select name="fracao_tanque">
+              <option value="3_4">3/4</option>
+              <option value="1_2">1/2</option>
+              <option value="1_4">1/4</option>
+              <option value="reserva">reserva</option>
+            </select>
+          </label>
+        </div>
+        <button type="submit">Registrar</button>
+      </form>
+    </section>
+
+    <section class="painel" id="aba-abastecimentos">
+      <div class="cartao">
+        <h2>Abastecimentos</h2>
+        <div class="grade">
+          <label>Veiculo
+            <select id="filtro-abastecimento-veiculo" data-select-veiculo></select>
+          </label>
+        </div>
+        <button id="filtrar-abastecimentos" type="button">Filtrar</button>
+        <table class="tabela">
+          <thead>
+            <tr><th>ID</th><th>Veiculo</th><th>Litros</th><th>Valor</th><th>Posto</th><th>Hodometro</th><th>Abastecido</th></tr>
+          </thead>
+          <tbody id="corpo-abastecimentos"></tbody>
+        </table>
+        <div class="paginacao" id="paginacao-abastecimentos"></div>
+      </div>
+
+      <form class="cartao" id="form-abastecimento" data-acao="abastecer">
+        <h2>Novo abastecimento</h2>
+        <p class="nota">So vale com movimentacao aberta do motorista da sessao. A foto do comprovante e obrigatoria.</p>
+        <div class="grade">
+          <label>Litros <input name="litros" type="number" step="0.001" min="0.001" required /></label>
+          <label>Valor total <input name="valor_total" type="number" step="0.01" min="0.01" required /></label>
+          <label>Valor por litro <input name="valor_litro" type="number" step="0.001" min="0.001" /></label>
+          <label>Posto <input name="posto" maxlength="120" required /></label>
+          <label>Hodometro <input name="hodometro" type="number" min="0" required /></label>
+          <label>Abastecido em <input name="abastecido_em" type="datetime-local" required /></label>
+          <label>Comprovante <input name="arquivos" type="file" accept="image/*" multiple required /></label>
+        </div>
+        <button type="submit">Lancar</button>
+      </form>
+    </section>
+
+    <section class="painel" id="aba-ocorrencias">
+      <div class="cartao">
+        <h2>Ocorrencias</h2>
+        <div class="grade">
+          <label>Tipo
+            <select id="filtro-ocorrencia-tipo">
+              <option value="">todos</option>
+              <option value="avaria">avaria</option>
+              <option value="mecanica">mecanica</option>
+              <option value="eletrica">eletrica</option>
+              <option value="sinistro">sinistro</option>
+              <option value="outro">outro</option>
+            </select>
+          </label>
+          <label>Status
+            <select id="filtro-ocorrencia-status">
+              <option value="">todos</option>
+              <option value="aberta">aberta</option>
+              <option value="em_analise">em analise</option>
+              <option value="resolvida">resolvida</option>
+              <option value="cancelada">cancelada</option>
+            </select>
+          </label>
+        </div>
+        <button id="filtrar-ocorrencias" type="button">Filtrar</button>
+        <table class="tabela">
+          <thead>
+            <tr><th>ID</th><th>Veiculo</th><th>Tipo</th><th>Status</th><th>Movimentacao</th><th>Registrada</th><th>Acoes</th></tr>
+          </thead>
+          <tbody id="corpo-ocorrencias"></tbody>
+        </table>
+        <div class="paginacao" id="paginacao-ocorrencias"></div>
+      </div>
+
+      <form class="cartao" id="form-ocorrencia" data-acao="registrarOcorrencia">
+        <h2>Nova ocorrencia</h2>
+        <div class="grade">
+          <label>Veiculo
+            <select name="veiculo_id" data-select-veiculo required></select>
+          </label>
+          <label>Tipo
+            <select name="tipo" required>
+              <option value="avaria">avaria</option>
+              <option value="mecanica">mecanica</option>
+              <option value="eletrica">eletrica</option>
+              <option value="sinistro">sinistro</option>
+              <option value="outro">outro</option>
+            </select>
+          </label>
+        </div>
+        <label class="bloco">Descricao
+          <textarea name="descricao" rows="3" maxlength="4000" required></textarea>
+        </label>
+        <button type="submit">Registrar</button>
+      </form>
+
+      <div class="cartao" id="ocorrencia-detalhe" hidden>
+        <h2>Ocorrencia <span id="ocorrencia-detalhe-id"></span></h2>
+        <div class="grade">
+          <label>Vincular a movimentacao (id)
+            <input id="ocorrencia-movimentacao" type="number" min="1" />
+          </label>
+        </div>
+        <button id="vincular-ocorrencia" type="button" data-acao="vincularOcorrencia">Vincular</button>
+        <div class="grade">
+          <label>Novo status
+            <select id="ocorrencia-status">
+              <option value="em_analise">em analise</option>
+              <option value="resolvida">resolvida</option>
+              <option value="cancelada">cancelada</option>
+            </select>
+          </label>
+        </div>
+        <button id="alterar-status-ocorrencia" type="button" data-acao="statusOcorrencia">Aplicar status</button>
+        <h3>Anexos</h3>
+        <div class="grade">
+          <label>Arquivos <input id="ocorrencia-arquivos" type="file" multiple /></label>
+        </div>
+        <button id="enviar-anexos-ocorrencia" type="button" data-acao="anexoOcorrencia">Enviar anexos</button>
+        <ul id="lista-anexos-ocorrencia" class="registros"></ul>
+      </div>
+    </section>
+
+    <section class="painel" id="aba-manutencoes">
+      <div class="cartao">
+        <h2>Ordens de manutencao</h2>
+        <div class="grade">
+          <label>Status
+            <select id="filtro-manutencao-status">
+              <option value="">todos</option>
+              <option value="aberta">aberta</option>
+              <option value="em_andamento">em andamento</option>
+              <option value="concluida">concluida</option>
+              <option value="cancelada">cancelada</option>
+            </select>
+          </label>
+        </div>
+        <button id="filtrar-manutencoes" type="button">Filtrar</button>
+        <table class="tabela">
+          <thead>
+            <tr><th>ID</th><th>Veiculo</th><th>Status</th><th>Total</th><th>Aberta</th><th>Acoes</th></tr>
+          </thead>
+          <tbody id="corpo-manutencoes"></tbody>
+        </table>
+        <div class="paginacao" id="paginacao-manutencoes"></div>
+      </div>
+
+      <form class="cartao" id="form-manutencao" data-acao="manutencao">
+        <h2>Abrir ordem</h2>
+        <div class="grade">
+          <label>Veiculo
+            <select name="veiculo_id" data-select-veiculo required></select>
+          </label>
+          <label>Ocorrencia (id) <input name="ocorrencia_id" type="number" min="1" /></label>
+          <label>Observacao <input name="observacao" maxlength="255" /></label>
+        </div>
+        <button type="submit">Abrir</button>
+      </form>
+
+      <div class="cartao" id="manutencao-detalhe" hidden>
+        <h2>Ordem <span id="manutencao-detalhe-id"></span></h2>
+        <div class="grade">
+          <label>Novo status
+            <select id="manutencao-status">
+              <option value="em_andamento">em andamento</option>
+              <option value="concluida">concluida</option>
+              <option value="cancelada">cancelada</option>
+            </select>
+          </label>
+        </div>
+        <button id="alterar-status-manutencao" type="button" data-acao="manutencao">Aplicar status</button>
+        <h3>Itens</h3>
+        <table class="tabela">
+          <thead><tr><th>ID</th><th>Tipo</th><th>Descricao</th><th>Preco</th><th>Acoes</th></tr></thead>
+          <tbody id="corpo-itens"></tbody>
+        </table>
+        <div class="grade">
+          <label>Tipo
+            <select id="item-tipo">
+              <option value="peca">peca</option>
+              <option value="mao_de_obra">mao de obra</option>
+            </select>
+          </label>
+          <label>Descricao <input id="item-descricao" maxlength="160" /></label>
+          <label>Preco <input id="item-preco" type="number" step="0.01" min="0" /></label>
+        </div>
+        <button id="adicionar-item" type="button" data-acao="manutencao">Adicionar item</button>
+        <h3>Anexos</h3>
+        <div class="grade">
+          <label>Arquivos <input id="manutencao-arquivos" type="file" multiple /></label>
+        </div>
+        <button id="enviar-anexos-manutencao" type="button" data-acao="manutencao">Enviar anexos</button>
+        <ul id="lista-anexos-manutencao" class="registros"></ul>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <h2>Registros</h2>
+      <p class="nota">Cada requisicao mostra metodo, caminho, codigo HTTP e corpo devolvido.</p>
+      <button id="limpar-registros" type="button" class="secundario">Limpar</button>
+      <ul id="registros" class="registros"></ul>
+    </section>
+  </main>
+
+  <p id="carregando" class="carregando">Validando sessao...</p>
+  <noscript>Ative o JavaScript para usar a tela.</noscript>
+  <script src="./app.js"></script>
+</body>
+</html>

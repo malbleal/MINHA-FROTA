@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Entrar - Minha Frota</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="tela-login pronto">
+  <main class="login">
+    <form id="form-login" class="login-cartao" autocomplete="off">
+      <h1>Minha Frota</h1>
+      <p class="login-nota">Informe o codigo de acesso de 8 digitos.</p>
+      <label for="codigo">Codigo de acesso</label>
+      <input id="codigo" name="codigo" inputmode="numeric" maxlength="8" placeholder="20262147" autocomplete="off" autofocus required />
+      <button id="entrar" type="submit">Entrar</button>
+      <p id="login-erro" class="login-erro" role="alert"></p>
+    </form>
+    <p id="login-api" class="login-api">verificando API...</p>
+  </main>
+  <script src="./login.js"></script>
+</body>
+</html>
