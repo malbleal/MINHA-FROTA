@@ -1,7 +1,38 @@
+# Ambiente virtual
 .venv/
-__pycache__/
-*.pyc
+venv/
+env/
+
+# Segredos e configuracao local
 .env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Ferramentas
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Banco e dados locais
+*.db
+*.sqlite3
+uploads/
+backend/uploads/
+
+# Editores e sistema
+.idea/
 .vscode/
-node_modules/
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
