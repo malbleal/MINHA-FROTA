@@ -1,17 +1,72 @@
-"""Rotas de abastecimento. O lancamento depende da camada de upload."""
+"""Rotas de abastecimento: listagem, consulta e lancamento com comprovante."""
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Form, Query, status
 
-from app.api.deps import Sessao, UsuarioAtual
-from app.schemas.abastecimento import AbastecimentoSaida
+from app.api.deps import Sessao, UsuarioAtual, exigir_perfis
+from app.api.uploads import Arquivos, descartar_arquivos, preparar_arquivos
+from app.models.enums import CategoriaAnexo, PerfilUsuario
+from app.models.usuario import Usuario
+from app.schemas.abastecimento import AbastecimentoCriar, AbastecimentoSaida
+from app.schemas.anexo import AnexoSaida
 from app.schemas.common import Pagina
 from app.services.abastecimento import AbastecimentoServico
+from app.services.anexo import AnexoServico
+from app.services.armazenamento import ArmazenamentoArquivos
 
 router = APIRouter(prefix="/abastecimentos", tags=["abastecimento"])
+
+Lancador = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.MOTORISTA))]
+
+
+@router.post(
+    "",
+    response_model=AbastecimentoSaida,
+    status_code=status.HTTP_201_CREATED,
+)
+def registrar_abastecimento(
+    db: Sessao,
+    motorista: Lancador,
+    litros: Annotated[Decimal, Form(gt=0)],
+    valor_total: Annotated[Decimal, Form(gt=0)],
+    posto: Annotated[str, Form(min_length=1, max_length=120)],
+    hodometro: Annotated[int, Form(ge=0)],
+    abastecido_em: Annotated[datetime, Form()],
+    arquivos: Arquivos = None,
+    valor_litro: Annotated[Decimal | None, Form(gt=0)] = None,
+) -> AbastecimentoSaida:
+    """Lanca o abastecimento na movimentacao em uso, com a foto do comprovante."""
+    dados = AbastecimentoCriar(
+        litros=litros,
+        valor_total=valor_total,
+        valor_litro=valor_litro,
+        posto=posto,
+        hodometro=hodometro,
+        abastecido_em=abastecido_em,
+    )
+
+    armazenamento = ArmazenamentoArquivos()
+    preparados = preparar_arquivos(
+        armazenamento,
+        CategoriaAnexo.ABASTECIMENTO,
+        arquivos,
+        referencia=abastecido_em,
+    )
+    try:
+        abastecimento = AbastecimentoServico(db).registrar(
+            dados,
+            usuario_id=motorista.id,
+            anexos=preparados,
+            referencia=abastecido_em,
+        )
+    except Exception:
+        descartar_arquivos(armazenamento, preparados)
+        raise
+    return AbastecimentoSaida.model_validate(abastecimento)
 
 
 @router.get("", response_model=Pagina[AbastecimentoSaida])
@@ -53,3 +108,18 @@ def obter_abastecimento(
     """Devolve o abastecimento pelo identificador."""
     abastecimento = AbastecimentoServico(db).obter(abastecimento_id)
     return AbastecimentoSaida.model_validate(abastecimento)
+
+
+@router.get(
+    "/{abastecimento_id}/anexos",
+    response_model=list[AnexoSaida],
+)
+def listar_anexos_abastecimento(
+    abastecimento_id: int,
+    db: Sessao,
+    usuario: UsuarioAtual,
+) -> list[AnexoSaida]:
+    """Lista os comprovantes do abastecimento na ordem de inclusao."""
+    AbastecimentoServico(db).obter(abastecimento_id)
+    anexos = AnexoServico(db).listar_por_abastecimento(abastecimento_id)
+    return [AnexoSaida.model_validate(item) for item in anexos]

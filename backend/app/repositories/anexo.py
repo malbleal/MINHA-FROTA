@@ -41,6 +41,17 @@ class AnexoRepositorio:
         )
         return self.db.execute(consulta).scalars().all()
 
+    def listar_por_ordem_manutencao(
+        self,
+        ordem_manutencao_id: int,
+    ) -> Sequence[Anexo]:
+        consulta = (
+            select(Anexo)
+            .where(Anexo.ordem_manutencao_id == ordem_manutencao_id)
+            .order_by(Anexo.id)
+        )
+        return self.db.execute(consulta).scalars().all()
+
     def criar(self, dados: dict) -> Anexo:
         anexo = Anexo(**dados)
         self.db.add(anexo)

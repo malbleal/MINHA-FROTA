@@ -7,8 +7,15 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import Sessao, UsuarioAtual, exigir_perfis
-from app.models.enums import PerfilUsuario, StatusOcorrencia, TipoOcorrencia
+from app.api.uploads import Arquivos, descartar_arquivos, preparar_arquivos
+from app.models.enums import (
+    CategoriaAnexo,
+    PerfilUsuario,
+    StatusOcorrencia,
+    TipoOcorrencia,
+)
 from app.models.usuario import Usuario
+from app.schemas.anexo import AnexoSaida
 from app.schemas.common import Pagina
 from app.schemas.ocorrencia import (
     OcorrenciaAlterarStatus,
@@ -16,12 +23,17 @@ from app.schemas.ocorrencia import (
     OcorrenciaSaida,
     OcorrenciaVincular,
 )
+from app.services.armazenamento import ArmazenamentoArquivos
 from app.services.ocorrencia import OcorrenciaServico
 
 router = APIRouter(prefix="/ocorrencias", tags=["ocorrencia"])
 
 Registrante = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.MOTORISTA))]
 Portaria = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.PORTARIA))]
+Anexador = Annotated[
+    Usuario,
+    Depends(exigir_perfis(PerfilUsuario.MOTORISTA, PerfilUsuario.PORTARIA)),
+]
 
 
 @router.post(
@@ -34,7 +46,7 @@ def registrar_ocorrencia(
     db: Sessao,
     usuario: Registrante,
 ) -> OcorrenciaSaida:
-    """Registra a ocorrencia do motorista, sem anexos nesta etapa."""
+    """Registra a ocorrencia do motorista; as fotos entram pela rota de anexos."""
     ocorrencia = OcorrenciaServico(db).registrar(dados, usuario_id=usuario.id)
     return OcorrenciaSaida.model_validate(ocorrencia)
 
@@ -82,6 +94,50 @@ def obter_ocorrencia(
     """Devolve a ocorrencia pelo identificador."""
     ocorrencia = OcorrenciaServico(db).obter(ocorrencia_id)
     return OcorrenciaSaida.model_validate(ocorrencia)
+
+
+@router.post(
+    "/{ocorrencia_id}/anexos",
+    response_model=list[AnexoSaida],
+    status_code=status.HTTP_201_CREATED,
+)
+def anexar_ocorrencia(
+    ocorrencia_id: int,
+    db: Sessao,
+    usuario: Anexador,
+    arquivos: Arquivos = None,
+) -> list[AnexoSaida]:
+    """Anexa uma ou mais fotos a ocorrencia, sem limite de quantidade."""
+    armazenamento = ArmazenamentoArquivos()
+    preparados = preparar_arquivos(
+        armazenamento,
+        CategoriaAnexo.OCORRENCIA,
+        arquivos,
+    )
+    try:
+        anexos = OcorrenciaServico(db).anexar(
+            ocorrencia_id,
+            preparados,
+            usuario_id=usuario.id,
+        )
+    except Exception:
+        descartar_arquivos(armazenamento, preparados)
+        raise
+    return [AnexoSaida.model_validate(item) for item in anexos]
+
+
+@router.get(
+    "/{ocorrencia_id}/anexos",
+    response_model=list[AnexoSaida],
+)
+def listar_anexos_ocorrencia(
+    ocorrencia_id: int,
+    db: Sessao,
+    usuario: UsuarioAtual,
+) -> list[AnexoSaida]:
+    """Lista as fotos da ocorrencia na ordem de inclusao."""
+    anexos = OcorrenciaServico(db).listar_anexos(ocorrencia_id)
+    return [AnexoSaida.model_validate(item) for item in anexos]
 
 
 @router.post("/{ocorrencia_id}/vincular", response_model=OcorrenciaSaida)

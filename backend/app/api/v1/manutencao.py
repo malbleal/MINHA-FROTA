@@ -7,8 +7,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import Sessao, exigir_perfis
-from app.models.enums import PerfilUsuario, StatusOrdemManutencao
+from app.api.uploads import Arquivos, descartar_arquivos, preparar_arquivos
+from app.models.enums import CategoriaAnexo, PerfilUsuario, StatusOrdemManutencao
 from app.models.usuario import Usuario
+from app.schemas.anexo import AnexoSaida
 from app.schemas.common import Pagina
 from app.schemas.manutencao import (
     ItemManutencaoCriar,
@@ -17,6 +19,8 @@ from app.schemas.manutencao import (
     OrdemManutencaoCriar,
     OrdemManutencaoSaida,
 )
+from app.services.anexo import AnexoServico
+from app.services.armazenamento import ArmazenamentoArquivos
 from app.services.manutencao import ManutencaoServico
 
 router = APIRouter(prefix="/manutencoes", tags=["manutencao"])
@@ -134,3 +138,45 @@ def alterar_status(
         usuario_gestor_id=gestor.id,
     )
     return OrdemManutencaoSaida.model_validate(ordem)
+
+
+@router.post(
+    "/{ordem_id}/anexos",
+    response_model=list[AnexoSaida],
+    status_code=status.HTTP_201_CREATED,
+)
+def anexar_ordem(
+    ordem_id: int,
+    db: Sessao,
+    gestor: Gestor,
+    arquivos: Arquivos = None,
+) -> list[AnexoSaida]:
+    """Anexa nota, orcamento ou foto a ordem, sem limite de quantidade."""
+    armazenamento = ArmazenamentoArquivos()
+    preparados = preparar_arquivos(
+        armazenamento,
+        CategoriaAnexo.MANUTENCAO,
+        arquivos,
+    )
+    try:
+        anexos = ManutencaoServico(db).anexar(
+            ordem_id,
+            preparados,
+            usuario_id=gestor.id,
+        )
+    except Exception:
+        descartar_arquivos(armazenamento, preparados)
+        raise
+    return [AnexoSaida.model_validate(item) for item in anexos]
+
+
+@router.get("/{ordem_id}/anexos", response_model=list[AnexoSaida])
+def listar_anexos_ordem(
+    ordem_id: int,
+    db: Sessao,
+    gestor: Gestor,
+) -> list[AnexoSaida]:
+    """Lista os anexos da ordem na ordem de inclusao."""
+    ManutencaoServico(db).obter(ordem_id)
+    anexos = AnexoServico(db).listar_por_ordem_manutencao(ordem_id)
+    return [AnexoSaida.model_validate(item) for item in anexos]

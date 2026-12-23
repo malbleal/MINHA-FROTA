@@ -8,11 +8,13 @@ from app.api.v1 import (
     manutencao,
     movimentacao,
     ocorrencia,
+    sessao,
     veiculo,
     vistoria,
 )
 
 api_router = APIRouter()
+api_router.include_router(sessao.router)
 api_router.include_router(veiculo.router)
 api_router.include_router(movimentacao.router)
 api_router.include_router(vistoria.router)

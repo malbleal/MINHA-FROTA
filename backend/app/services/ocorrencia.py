@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflito, NaoEncontrado, RegraNegada
+from app.models.anexo import Anexo
 from app.models.enums import CategoriaAnexo, StatusOcorrencia
 from app.models.motorista import Motorista
 from app.models.ocorrencia import Ocorrencia
@@ -61,7 +62,6 @@ class OcorrenciaServico:
         referencia: datetime | None = None,
     ) -> Ocorrencia:
         motorista = self._motorista_do_usuario(usuario_id)
-
         veiculo = self.veiculos.obter(dados.veiculo_id)
         if veiculo is None:
             raise NaoEncontrado("Veiculo nao encontrado.")
@@ -102,6 +102,42 @@ class OcorrenciaServico:
             self.db.rollback()
             raise
         return ocorrencia
+
+    def anexar(
+        self,
+        ocorrencia_id: int,
+        arquivos: Sequence[ArquivoEntrada],
+        *,
+        usuario_id: int,
+        referencia: datetime | None = None,
+    ) -> list[Anexo]:
+        ocorrencia = self.obter(ocorrencia_id)
+        if ocorrencia.status == StatusOcorrencia.CANCELADA:
+            raise Conflito("Ocorrencia cancelada nao recebe anexos.")
+        if not arquivos:
+            raise RegraNegada("Informe ao menos um arquivo.")
+
+        momento = referencia if referencia is not None else datetime.now(timezone.utc)
+        try:
+            registrados = [
+                self.anexos.registrar(
+                    categoria=CategoriaAnexo.OCORRENCIA,
+                    arquivo=arquivo,
+                    usuario_id=usuario_id,
+                    referencia=momento,
+                    ocorrencia_id=ocorrencia.id,
+                )
+                for arquivo in arquivos
+            ]
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        return registrados
+
+    def listar_anexos(self, ocorrencia_id: int) -> list[Anexo]:
+        self.obter(ocorrencia_id)
+        return self.anexos.listar_por_ocorrencia(ocorrencia_id)
 
     def vincular(
         self,

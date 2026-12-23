@@ -18,9 +18,7 @@ VINCULO_POR_CATEGORIA = {
     CategoriaAnexo.DOCUMENTO: "documento_id",
     CategoriaAnexo.MANUTENCAO: "ordem_manutencao_id",
 }
-
 CATEGORIAS_COM_FOTO = (CategoriaAnexo.ABASTECIMENTO, CategoriaAnexo.OCORRENCIA)
-
 LIMITE_SEQUENCIA = 99
 
 
@@ -67,6 +65,7 @@ class AnexoServico:
             raise RegraNegada(
                 f"Categoria {categoria.value} nao combina com o vinculo informado."
             )
+
         self._validar_arquivo(categoria, arquivo)
 
         anexo = self.anexos.criar(
@@ -92,6 +91,9 @@ class AnexoServico:
 
     def listar_por_ocorrencia(self, ocorrencia_id: int) -> list[Anexo]:
         return list(self.anexos.listar_por_ocorrencia(ocorrencia_id))
+
+    def listar_por_ordem_manutencao(self, ordem_manutencao_id: int) -> list[Anexo]:
+        return list(self.anexos.listar_por_ordem_manutencao(ordem_manutencao_id))
 
     def _validar_arquivo(
         self,
@@ -129,6 +131,7 @@ class AnexoServico:
             candidato = f"{base}_{sequencia:02d}.{extensao}"
             if candidato not in existentes:
                 return candidato
+
         raise RegraNegada("Limite de anexos no mesmo minuto atingido.")
 
     @staticmethod
