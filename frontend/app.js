@@ -56,7 +56,7 @@ function moeda(valor) {
 function selo(valor) {
   const elemento = document.createElement('span');
   elemento.className = `selo ${valor || ''}`;
-  elemento.textContent = String(valor || '-').replace(/_/g, ' ');
+  elemento.textContent = String(valor || '-').replace(/\_/g, ' ');
   return elemento;
 }
 
@@ -64,6 +64,143 @@ function pode(acao) {
   const perfis = PODE[acao];
   if (!perfis || !estado.sessao) return false;
   return perfis.includes(estado.sessao.perfil);
+}
+
+function telaEstreita() {
+  return window.matchMedia('(max-width: 720px)').matches;
+}
+
+function revelar(elemento) {
+  if (!elemento || !telaEstreita()) return;
+  elemento.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+let modal = null;
+
+function suportaDialogo() {
+  return typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototype.showModal === 'function';
+}
+
+function montarModal() {
+  if (modal) return modal;
+  const dialogo = document.createElement('dialog');
+  dialogo.className = 'modal';
+  dialogo.innerHTML = `
+    <form method="dialog" class="modal-cartao">
+      <h2 class="modal-titulo"></h2>
+      <p class="modal-texto" hidden></p>
+      <label class="modal-campo" hidden>
+        <span class="modal-rotulo"></span>
+        <input class="modal-entrada" type="text" autocomplete="off" />
+      </label>
+      <p class="modal-erro" hidden></p>
+      <div class="modal-acoes">
+        <button type="button" class="secundario modal-cancelar">Cancelar</button>
+        <button type="submit" class="modal-confirmar">Confirmar</button>
+      </div>
+    </form>`;
+  document.body.appendChild(dialogo);
+  modal = dialogo;
+  return dialogo;
+}
+
+function abrirModal(opcoes) {
+  const titulo = opcoes.titulo || '';
+  const mensagem = opcoes.texto || '';
+  const rotulo = opcoes.rotulo || '';
+  const valorInicial = opcoes.valor === undefined || opcoes.valor === null ? '' : String(opcoes.valor);
+  const tipo = opcoes.tipo || 'text';
+  const validar = opcoes.validar;
+
+  if (!suportaDialogo()) {
+    if (rotulo) {
+      const bruto = window.prompt(`${titulo}\n${rotulo}`, valorInicial);
+      if (bruto === null) return Promise.resolve(null);
+      if (validar) {
+        const aviso = validar(bruto);
+        if (aviso) {
+          window.alert(aviso);
+          return Promise.resolve(null);
+        }
+      }
+      return Promise.resolve(bruto);
+    }
+    return Promise.resolve(window.confirm(`${titulo}\n${mensagem}`) ? '' : null);
+  }
+
+  const dialogo = montarModal();
+  const campo = $('.modal-campo', dialogo);
+  const entrada = $('.modal-entrada', dialogo);
+  const erro = $('.modal-erro', dialogo);
+  const paragrafo = $('.modal-texto', dialogo);
+  const confirmar = $('.modal-confirmar', dialogo);
+  const cancelar = $('.modal-cancelar', dialogo);
+
+  $('.modal-titulo', dialogo).textContent = titulo;
+  paragrafo.textContent = mensagem;
+  paragrafo.hidden = !mensagem;
+  campo.hidden = !rotulo;
+  $('.modal-rotulo', dialogo).textContent = rotulo;
+  entrada.type = tipo;
+  entrada.value = valorInicial;
+  entrada.inputMode = tipo === 'number' ? 'numeric' : 'text';
+  erro.hidden = true;
+  erro.textContent = '';
+  confirmar.textContent = opcoes.confirmar || 'Confirmar';
+  cancelar.textContent = opcoes.cancelar || 'Cancelar';
+
+  return new Promise((resolver) => {
+    let encerrado = false;
+
+    const fechar = (resultado) => {
+      if (encerrado) return;
+      encerrado = true;
+      dialogo.onclick = null;
+      dialogo.oncancel = null;
+      cancelar.onclick = null;
+      confirmar.onclick = null;
+      if (dialogo.open) dialogo.close();
+      resolver(resultado);
+    };
+
+    cancelar.onclick = () => fechar(null);
+
+    confirmar.onclick = (evento) => {
+      evento.preventDefault();
+      const bruto = entrada.value;
+      if (validar) {
+        const aviso = validar(bruto);
+        if (aviso) {
+          erro.textContent = aviso;
+          erro.hidden = false;
+          entrada.focus();
+          return;
+        }
+      }
+      fechar(bruto);
+    };
+
+    dialogo.oncancel = (evento) => {
+      evento.preventDefault();
+      fechar(null);
+    };
+
+    dialogo.onclick = (evento) => {
+      if (evento.target === dialogo) fechar(null);
+    };
+
+    dialogo.showModal();
+    if (rotulo) {
+      entrada.focus();
+      entrada.select();
+    }
+  });
+}
+
+function validarInteiro(bruto) {
+  const numero = Number(bruto);
+  if (!Number.isInteger(numero) || numero < 0) return 'Informe um numero inteiro e nao negativo.';
+  return '';
 }
 
 function registrar(metodo, caminho, status, dados) {
@@ -133,6 +270,38 @@ function linha(valores) {
   return tr;
 }
 
+function rotularTabela(tabela) {
+  if (!tabela) return;
+  const cabecalhos = $$('thead th', tabela).map((th) => th.textContent.trim());
+  $$('tbody tr', tabela).forEach((tr) => {
+    const celulas = $$('td', tr);
+    celulas.forEach((td, indice) => {
+      if (cabecalhos[indice]) td.dataset.rotulo = cabecalhos[indice];
+    });
+    const preenchidas = celulas.filter((td) => {
+      const conteudo = td.textContent.trim();
+      return conteudo !== '' && conteudo !== '-';
+    });
+    if (celulas.length > 1 && preenchidas.length === 1) {
+      tr.classList.add('vazia');
+      preenchidas[0].classList.add('mensagem');
+    }
+  });
+}
+
+function observarTabelas() {
+  const corpos = $$('.tabela tbody');
+  corpos.forEach((corpo) => rotularTabela(corpo.closest('table')));
+  if (typeof MutationObserver === 'undefined') return;
+  const observador = new MutationObserver((registros) => {
+    registros.forEach((registro) => {
+      const tabela = registro.target.closest('table');
+      if (tabela) rotularTabela(tabela);
+    });
+  });
+  corpos.forEach((corpo) => observador.observe(corpo, { childList: true }));
+}
+
 function celulaAcoes(botoes) {
   const td = document.createElement('td');
   td.className = 'acoes';
@@ -175,7 +344,7 @@ function renderPaginacao(chave, carregar) {
 function preencherSelects() {
   $$('[data-select-veiculo]').forEach((select) => {
     const atual = select.value;
-    select.innerHTML = '<option value="">selecione</option>';
+    select.innerHTML = 'selecione';
     estado.veiculos.todos.forEach((veiculo) => {
       const opcao = document.createElement('option');
       opcao.value = String(veiculo.id);
@@ -225,15 +394,17 @@ function renderVeiculos() {
         rotulo: 'Hodometro',
         acao: 'criarVeiculo',
         aoClicar: async () => {
-          const valor = window.prompt(`Novo hodometro de ${veiculo.placa}:`, String(veiculo.hodometro_atual));
+          const valor = await abrirModal({
+            titulo: `Hodometro de ${veiculo.placa}`,
+            rotulo: 'Novo hodometro (km)',
+            valor: veiculo.hodometro_atual,
+            tipo: 'number',
+            confirmar: 'Salvar',
+            validar: validarInteiro,
+          });
           if (valor === null) return;
-          const numero = Number(valor);
-          if (!Number.isInteger(numero) || numero < 0) {
-            window.alert('Informe um hodometro inteiro e nao negativo.');
-            return;
-          }
           try {
-            await requisitar('PATCH', `/veiculos/${veiculo.id}`, { hodometro_atual: numero });
+            await requisitar('PATCH', `/veiculos/${veiculo.id}`, { hodometro_atual: Number(valor) });
             await carregarVeiculos(estado.veiculos.pagina);
             await carregarVeiculosSelect();
           } catch (erro) {
@@ -245,7 +416,12 @@ function renderVeiculos() {
         rotulo: 'Inativar',
         acao: 'inativarVeiculo',
         aoClicar: async () => {
-          if (!window.confirm(`Inativar ${veiculo.placa}?`)) return;
+          const confirmado = await abrirModal({
+            titulo: 'Inativar veiculo',
+            texto: `O veiculo ${veiculo.placa} deixara de ficar disponivel para novas solicitacoes.`,
+            confirmar: 'Inativar',
+          });
+          if (confirmado === null) return;
           try {
             await requisitar('DELETE', `/veiculos/${veiculo.id}`);
             await carregarVeiculos(estado.veiculos.pagina);
@@ -296,7 +472,13 @@ function renderMovimentacoes() {
         rotulo: 'Liberar',
         acao: 'liberar',
         aoClicar: async () => {
-          const valor = window.prompt('Hodometro de saida:', '');
+          const valor = await abrirModal({
+            titulo: `Liberar movimentacao #${movimentacao.id}`,
+            rotulo: 'Hodometro de saida (km)',
+            tipo: 'number',
+            confirmar: 'Liberar',
+            validar: validarInteiro,
+          });
           if (valor === null) return;
           try {
             await requisitar('POST', `/movimentacoes/${movimentacao.id}/liberar`, { hodometro_saida: Number(valor) });
@@ -311,7 +493,13 @@ function renderMovimentacoes() {
         rotulo: 'Encerrar',
         acao: 'encerrar',
         aoClicar: async () => {
-          const valor = window.prompt('Hodometro de retorno:', '');
+          const valor = await abrirModal({
+            titulo: `Encerrar movimentacao #${movimentacao.id}`,
+            rotulo: 'Hodometro de retorno (km)',
+            tipo: 'number',
+            confirmar: 'Encerrar',
+            validar: validarInteiro,
+          });
           if (valor === null) return;
           try {
             await requisitar('POST', `/movimentacoes/${movimentacao.id}/encerrar`, { hodometro_retorno: Number(valor) });
@@ -326,8 +514,14 @@ function renderMovimentacoes() {
         rotulo: 'Anotar',
         acao: 'anotar',
         aoClicar: async () => {
-          const valor = window.prompt('Anotacao da portaria:', '');
-          if (valor === null || !valor.trim()) return;
+          const valor = await abrirModal({
+            titulo: 'Anotacao da portaria',
+            texto: `Movimentacao #${movimentacao.id}`,
+            rotulo: 'Texto da anotacao',
+            confirmar: 'Anotar',
+            validar: (bruto) => (bruto.trim() ? '' : 'Escreva a anotacao.'),
+          });
+          if (valor === null) return;
           try {
             await requisitar('POST', `/movimentacoes/${movimentacao.id}/anotacoes`, { texto: valor.trim() });
           } catch (erro) {
@@ -339,7 +533,13 @@ function renderMovimentacoes() {
         rotulo: 'Cancelar',
         acao: 'cancelar',
         aoClicar: async () => {
-          if (!window.confirm(`Cancelar a movimentacao ${movimentacao.id}?`)) return;
+          const confirmado = await abrirModal({
+            titulo: 'Cancelar movimentacao',
+            texto: `Cancelar a movimentacao ${movimentacao.id}?`,
+            confirmar: 'Cancelar movimentacao',
+            cancelar: 'Voltar',
+          });
+          if (confirmado === null) return;
           try {
             await requisitar('POST', `/movimentacoes/${movimentacao.id}/cancelar`);
             await carregarMovimentacoes(estado.movimentacoes.pagina);
@@ -473,9 +673,11 @@ function renderOcorrencias() {
 
 async function abrirOcorrencia(id) {
   estado.ocorrencias.selecionada = id;
-  $('#ocorrencia-detalhe').hidden = false;
+  const painel = $('#ocorrencia-detalhe');
+  painel.hidden = false;
   $('#ocorrencia-detalhe-id').textContent = `#${id}`;
   $('#ocorrencia-movimentacao').value = '';
+  revelar(painel);
   await listarAnexosOcorrencia();
 }
 
@@ -546,8 +748,10 @@ function renderManutencoes() {
 
 async function abrirManutencao(id) {
   estado.manutencoes.selecionada = id;
-  $('#manutencao-detalhe').hidden = false;
+  const painel = $('#manutencao-detalhe');
+  painel.hidden = false;
   $('#manutencao-detalhe-id').textContent = `#${id}`;
+  revelar(painel);
   await listarItens();
   await listarAnexosManutencao();
 }
@@ -568,7 +772,12 @@ async function listarItens() {
           rotulo: 'Remover',
           acao: 'manutencao',
           aoClicar: async () => {
-            if (!window.confirm(`Remover o item ${item.id}?`)) return;
+            const confirmado = await abrirModal({
+              titulo: 'Remover item',
+              texto: `Remover o item ${item.id} desta ordem?`,
+              confirmar: 'Remover',
+            });
+            if (confirmado === null) return;
             try {
               await requisitar('DELETE', `/manutencoes/${estado.manutencoes.selecionada}/itens/${item.id}`);
               await listarItens();
@@ -627,6 +836,7 @@ function ativarAba(nome) {
   };
   const carregar = carregadores[nome];
   if (carregar) carregar().catch((erro) => window.alert(erro.message));
+  if (telaEstreita()) window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function aplicarPermissoes() {
@@ -644,15 +854,18 @@ function aplicarPermissoes() {
 
 function ligarEventos() {
   $$('.aba').forEach((botao) => botao.addEventListener('click', () => ativarAba(botao.dataset.aba)));
+
   $('#sair').addEventListener('click', () => {
     sessionStorage.removeItem(CHAVE_SESSAO);
     sessionStorage.removeItem(CHAVE_CODIGO);
     window.location.replace('/login.html');
   });
+
   $('#limpar-registros').addEventListener('click', () => {
     estado.registros = [];
     renderRegistros();
   });
+
   $('#filtrar-veiculos').addEventListener('click', () => carregarVeiculos(1).catch((erro) => window.alert(erro.message)));
   $('#filtrar-movimentacoes').addEventListener('click', () => carregarMovimentacoes(1).catch((erro) => window.alert(erro.message)));
   $('#filtrar-abastecimentos').addEventListener('click', () => carregarAbastecimentos(1).catch((erro) => window.alert(erro.message)));
@@ -713,6 +926,7 @@ function ligarEventos() {
   $('#vistoria-tem-avarias').addEventListener('change', (evento) => {
     $('#campo-avarias').hidden = !evento.target.checked;
   });
+
   $('#vistoria-tanque-cheio').addEventListener('change', (evento) => {
     $('#campo-fracao').hidden = evento.target.checked;
   });
@@ -928,6 +1142,7 @@ async function iniciar() {
   $('#conteudo').hidden = false;
   $('#carregando').hidden = true;
   ligarEventos();
+  observarTabelas();
   aplicarPermissoes();
   const agora = new Date();
   agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
