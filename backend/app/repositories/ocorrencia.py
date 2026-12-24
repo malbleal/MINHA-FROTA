@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, select, text
 from sqlalchemy.orm import Session
 
 from app.models.enums import StatusOcorrencia, TipoOcorrencia
@@ -103,6 +103,20 @@ class OcorrenciaRepositorio:
             fim=fim,
         )
         return int(self.db.execute(consulta).scalar_one())
+
+    def proximo_id(self, ano: int) -> int:
+        """Gera o identificador no formato ano vigente + sequencial de 001."""
+        self.db.execute(
+            text("SELECT pg_advisory_xact_lock(:chave)"),
+            {"chave": 771001},
+        )
+        base = ano * 1000
+        consulta = select(func.max(Ocorrencia.id)).where(
+            Ocorrencia.id >= base,
+            Ocorrencia.id < base + 1000,
+        )
+        maior = self.db.execute(consulta).scalar_one()
+        return base + 1 if maior is None else maior + 1
 
     def criar(self, dados: dict) -> Ocorrencia:
         ocorrencia = Ocorrencia(**dados)

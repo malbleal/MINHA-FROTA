@@ -59,10 +59,9 @@ class StatusOrdemManutencao(str, enum.Enum):
 
 
 class TipoOcorrencia(str, enum.Enum):
-    AVARIA = "avaria"
-    MECANICA = "mecanica"
-    ELETRICA = "eletrica"
-    SINISTRO = "sinistro"
+    ARRANHAO = "arranhao"
+    BATIDA_LEVE = "batida_leve"
+    BATIDA_GRAVE = "batida_grave"
     OUTRO = "outro"
 
 

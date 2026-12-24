@@ -120,9 +120,6 @@
           <label>Veiculo
             <select name="veiculo_id" data-select-veiculo required></select>
           </label>
-          <label>Motorista (id)
-            <input name="motorista_id" type="number" min="1" required />
-          </label>
         </div>
         <button type="submit">Solicitar</button>
       </form>
@@ -190,7 +187,7 @@
         <button id="filtrar-abastecimentos" type="button">Filtrar</button>
         <table class="tabela">
           <thead>
-            <tr><th>ID</th><th>Veiculo</th><th>Litros</th><th>Valor</th><th>Posto</th><th>Hodometro</th><th>Abastecido</th></tr>
+            <tr><th>ID</th><th>Veiculo</th><th>Litros</th><th>Valor</th><th>Hodometro</th><th>Abastecido</th></tr>
           </thead>
           <tbody id="corpo-abastecimentos"></tbody>
         </table>
@@ -203,8 +200,6 @@
         <div class="grade">
           <label>Litros <input name="litros" type="number" step="0.001" min="0.001" required /></label>
           <label>Valor total <input name="valor_total" type="number" step="0.01" min="0.01" required /></label>
-          <label>Valor por litro <input name="valor_litro" type="number" step="0.001" min="0.001" /></label>
-          <label>Posto <input name="posto" maxlength="120" required /></label>
           <label>Hodometro <input name="hodometro" type="number" min="0" required /></label>
           <label>Abastecido em <input name="abastecido_em" type="datetime-local" required /></label>
           <label>Comprovante <input name="arquivos" type="file" accept="image/*" multiple required /></label>
@@ -220,11 +215,10 @@
           <label>Tipo
             <select id="filtro-ocorrencia-tipo">
               <option value="">todos</option>
-              <option value="avaria">avaria</option>
-              <option value="mecanica">mecanica</option>
-              <option value="eletrica">eletrica</option>
-              <option value="sinistro">sinistro</option>
-              <option value="outro">outro</option>
+              <option value="arranhao">Arranhao</option>
+              <option value="batida_leve">Batida leve</option>
+              <option value="batida_grave">Batida grave</option>
+              <option value="outro">Outros</option>
             </select>
           </label>
           <label>Status
@@ -255,11 +249,10 @@
           </label>
           <label>Tipo
             <select name="tipo" required>
-              <option value="avaria">avaria</option>
-              <option value="mecanica">mecanica</option>
-              <option value="eletrica">eletrica</option>
-              <option value="sinistro">sinistro</option>
-              <option value="outro">outro</option>
+              <option value="arranhao">Arranhao</option>
+              <option value="batida_leve">Batida leve</option>
+              <option value="batida_grave">Batida grave</option>
+              <option value="outro">Outros</option>
             </select>
           </label>
         </div>

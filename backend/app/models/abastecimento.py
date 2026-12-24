@@ -50,7 +50,7 @@ class Abastecimento(Base):
     litros: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)
     valor_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     valor_litro: Mapped[Decimal | None] = mapped_column(Numeric(10, 3), nullable=True)
-    posto: Mapped[str] = mapped_column(String(120), nullable=False)
+    posto: Mapped[str | None] = mapped_column(String(120), nullable=True)
     hodometro: Mapped[int] = mapped_column(Integer, nullable=False)
     abastecido_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

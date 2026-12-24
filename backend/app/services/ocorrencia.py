@@ -77,9 +77,11 @@ class OcorrenciaServico:
             if movimentacao.status not in STATUS_ABERTOS:
                 raise Conflito("Movimentacao ja encerrada.")
 
+        momento = referencia if referencia is not None else datetime.now(timezone.utc)
         try:
             ocorrencia = self.ocorrencias.criar(
                 {
+                    "id": self.ocorrencias.proximo_id(momento.year),
                     "veiculo_id": veiculo.id,
                     "movimentacao_id": dados.movimentacao_id,
                     "motorista_id": motorista.id,
@@ -88,7 +90,6 @@ class OcorrenciaServico:
                     "status": StatusOcorrencia.ABERTA,
                 }
             )
-            momento = referencia if referencia is not None else datetime.now(timezone.utc)
             for arquivo in anexos:
                 self.anexos.registrar(
                     categoria=CategoriaAnexo.OCORRENCIA,

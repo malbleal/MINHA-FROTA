@@ -624,7 +624,6 @@ function renderAbastecimentos() {
       item.veiculo_id,
       item.litros,
       moeda(item.valor_total),
-      item.posto,
       item.hodometro,
       dataHora(item.abastecido_em),
     ]));
@@ -645,6 +644,17 @@ async function carregarOcorrencias(pagina = 1) {
   renderPaginacao('ocorrencias', carregarOcorrencias);
 }
 
+const ROTULOS_TIPO_OCORRENCIA = {
+  arranhao: 'Arranhao',
+  batida_leve: 'Batida leve',
+  batida_grave: 'Batida grave',
+  outro: 'Outros',
+};
+
+function rotuloTipoOcorrencia(tipo) {
+  return ROTULOS_TIPO_OCORRENCIA[tipo] || texto(tipo);
+}
+
 function renderOcorrencias() {
   const corpo = $('#corpo-ocorrencias');
   corpo.innerHTML = '';
@@ -662,7 +672,7 @@ function renderOcorrencias() {
     corpo.appendChild(linha([
       ocorrencia.id,
       ocorrencia.veiculo_id,
-      ocorrencia.tipo,
+      rotuloTipoOcorrencia(ocorrencia.tipo),
       selo(ocorrencia.status),
       ocorrencia.movimentacao_id === null ? '-' : ocorrencia.movimentacao_id,
       dataHora(ocorrencia.registrada_em),
@@ -845,11 +855,6 @@ function aplicarPermissoes() {
   });
   const abaManutencao = $('[data-aba="manutencoes"]');
   if (abaManutencao) abaManutencao.hidden = !pode('manutencao');
-  const campoMotorista = $('#form-movimentacao [name="motorista_id"]');
-  if (campoMotorista && estado.sessao.motorista_id) {
-    campoMotorista.value = String(estado.sessao.motorista_id);
-    if (estado.sessao.perfil === 'motorista') campoMotorista.readOnly = true;
-  }
 }
 
 function ligarEventos() {
@@ -902,7 +907,6 @@ function ligarEventos() {
     try {
       await requisitar('POST', '/movimentacoes', {
         veiculo_id: Number(dados.get('veiculo_id')),
-        motorista_id: Number(dados.get('motorista_id')),
       });
       evento.target.reset();
       aplicarPermissoes();
@@ -967,11 +971,9 @@ function ligarEventos() {
     evento.preventDefault();
     const dados = new FormData(evento.target);
     const corpo = new FormData();
-    ['litros', 'valor_total', 'posto', 'hodometro', 'abastecido_em'].forEach((campo) => {
+    ['litros', 'valor_total', 'hodometro', 'abastecido_em'].forEach((campo) => {
       corpo.append(campo, dados.get(campo));
     });
-    const valorLitro = (dados.get('valor_litro') || '').trim();
-    if (valorLitro) corpo.append('valor_litro', valorLitro);
     const arquivos = dados.getAll('arquivos').filter((arquivo) => arquivo && arquivo.name);
     arquivos.forEach((arquivo) => corpo.append('arquivos', arquivo));
     try {
@@ -1391,7 +1393,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
         usuario.id,
         usuario.nome,
         selo(usuario.perfil),
-        nomeUnidade(usuario.unidade_id),
         usuario.codigo_acesso,
         usuario.ativo ? 'ativo' : 'inativo',
         acoes,
@@ -1405,9 +1406,8 @@ document.addEventListener('DOMContentLoaded', iniciar);
       campos: [
         { nome: 'nome', rotulo: 'Nome', tipo: 'text', atributos: { maxlength: '120' } },
         { nome: 'perfil', rotulo: 'Perfil', tipo: 'select', opcoes: PERFIS },
-        { nome: 'unidade_id', rotulo: 'Unidade', tipo: 'select', opcoes: opcoesUnidade() },
       ],
-      valores: { nome: usuario.nome, perfil: usuario.perfil, unidade_id: usuario.unidade_id || '' },
+      valores: { nome: usuario.nome, perfil: usuario.perfil },
       validar: (dados) => (dados.nome ? '' : 'Informe o nome.'),
       confirmar: 'Salvar',
     });
@@ -1416,7 +1416,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
       await requisitar('PATCH', `/usuarios/${usuario.id}`, {
         nome: valores.nome,
         perfil: valores.perfil,
-        unidade_id: valores.unidade_id ? Number(valores.unidade_id) : null,
       });
       await carregarUsuarios(estado.usuarios.pagina);
     } catch (erro) {
@@ -1480,7 +1479,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
     cartaoLista.appendChild(bloco);
 
     const tabela = elemento('table', 'tabela');
-    tabela.innerHTML = '<thead><tr><th>ID</th><th>Nome</th><th>Perfil</th><th>Unidade</th><th>Codigo</th><th>Situacao</th><th>Acoes</th></tr></thead>';
+    tabela.innerHTML = '<thead><tr><th>ID</th><th>Nome</th><th>Perfil</th><th>Codigo</th><th>Situacao</th><th>Acoes</th></tr></thead>';
     const corpo = elemento('tbody');
     corpo.id = 'corpo-usuarios';
     tabela.appendChild(corpo);
@@ -1498,12 +1497,9 @@ document.addEventListener('DOMContentLoaded', iniciar);
     const grade = elemento('div', 'grade');
     const nomeNovo = entrada('text', '', { maxlength: '120', required: 'required' });
     const perfilNovo = selecao(PERFIS, 'motorista');
-    const unidadeNovo = selecao(opcoesUnidade(), '');
-    unidadeNovo.id = 'unidade-novo-usuario';
     grade.append(
       rotuloCampo('Nome', nomeNovo),
-      rotuloCampo('Perfil', perfilNovo),
-      rotuloCampo('Unidade', unidadeNovo)
+      rotuloCampo('Perfil', perfilNovo)
     );
     formulario.appendChild(grade);
     const salvar = elemento('button', null, 'Cadastrar usuario');
@@ -1520,7 +1516,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
         window.alert('Informe o nome.');
         return;
       }
-      if (unidadeNovo.value) corpoRequisicao.unidade_id = Number(unidadeNovo.value);
       try {
         await requisitar('POST', '/usuarios', corpoRequisicao);
         formulario.reset();
