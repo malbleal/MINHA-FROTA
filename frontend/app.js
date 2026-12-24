@@ -1153,3 +1153,703 @@ async function iniciar() {
 }
 
 document.addEventListener('DOMContentLoaded', iniciar);
+
+/* === Cadastros: usuarios e motoristas === */
+(function () {
+  const PERFIS_CADASTRO = ['administrador', 'gestor'];
+  const PERFIS = [
+    { valor: 'administrador', texto: 'Administrador' },
+    { valor: 'gestor', texto: 'Gestor' },
+    { valor: 'portaria', texto: 'Portaria' },
+    { valor: 'motorista', texto: 'Motorista' },
+  ];
+  const CATEGORIAS_CNH = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
+
+  estado.usuarios = { itens: [], pagina: 1, tamanho: 20, total: 0 };
+  estado.motoristas = { itens: [], pagina: 1, tamanho: 20, total: 0 };
+  estado.unidades = [];
+  estado.usuariosMotorista = [];
+
+  function elemento(tag, classe, conteudo) {
+    const no = document.createElement(tag);
+    if (classe) no.className = classe;
+    if (conteudo !== undefined && conteudo !== null) no.textContent = conteudo;
+    return no;
+  }
+
+  function rotuloCampo(textoRotulo, controle) {
+    const etiqueta = elemento('label');
+    etiqueta.appendChild(elemento('span', null, textoRotulo));
+    etiqueta.appendChild(controle);
+    return etiqueta;
+  }
+
+  function entrada(tipo, valor, atributos) {
+    const campo = elemento('input');
+    campo.type = tipo;
+    campo.value = valor === null || valor === undefined ? '' : String(valor);
+    Object.entries(atributos || {}).forEach(([chave, conteudo]) => campo.setAttribute(chave, conteudo));
+    return campo;
+  }
+
+  function selecao(opcoes, valor) {
+    const select = elemento('select');
+    opcoes.forEach((opcao) => {
+      const item = elemento('option', null, opcao.texto);
+      item.value = opcao.valor;
+      select.appendChild(item);
+    });
+    select.value = valor === null || valor === undefined ? '' : String(valor);
+    return select;
+  }
+
+  function dataCurta(valor) {
+    if (!valor) return '-';
+    const partes = String(valor).split('-');
+    if (partes.length === 3) return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    return String(valor);
+  }
+
+  function iso(valor) {
+    const copia = new Date(valor.getTime());
+    copia.setMinutes(copia.getMinutes() - copia.getTimezoneOffset());
+    return copia.toISOString().slice(0, 10);
+  }
+
+  function podeCadastrar() {
+    return !!estado.sessao && PERFIS_CADASTRO.includes(estado.sessao.perfil);
+  }
+
+  function injetarEstilos() {
+    if (document.getElementById('estilo-cadastros')) return;
+    const estilo = elemento('style');
+    estilo.id = 'estilo-cadastros';
+    estilo.textContent =
+      '.selo.regular{color:var(--ok);border-color:var(--ok)}' +
+      '.selo.alerta{color:var(--alerta);border-color:var(--alerta)}' +
+      '.selo.vencida{color:var(--erro);border-color:var(--erro)}';
+    document.head.appendChild(estilo);
+  }
+
+  function abrirFormulario(config) {
+    if (!suportaDialogo()) return Promise.resolve(null);
+    const dialogo = elemento('dialog', 'modal');
+    const formulario = elemento('form', 'modal-cartao');
+    formulario.method = 'dialog';
+    formulario.appendChild(elemento('h2', 'modal-titulo', config.titulo));
+    if (config.texto) formulario.appendChild(elemento('p', 'modal-texto', config.texto));
+
+    const grade = elemento('div', 'grade');
+    const controles = {};
+    (config.campos || []).forEach((definicao) => {
+      let controle;
+      if (definicao.tipo === 'select') {
+        const atual = config.valores ? config.valores[definicao.nome] : '';
+        controle = selecao(definicao.opcoes || [], atual);
+      } else {
+        const atual = config.valores ? config.valores[definicao.nome] : '';
+        controle = entrada(definicao.tipo || 'text', atual, definicao.atributos);
+      }
+      controles[definicao.nome] = controle;
+      grade.appendChild(rotuloCampo(definicao.rotulo, controle));
+    });
+    formulario.appendChild(grade);
+
+    const erro = elemento('p', 'modal-erro');
+    erro.hidden = true;
+    formulario.appendChild(erro);
+
+    const acoes = elemento('div', 'modal-acoes');
+    const cancelar = elemento('button', 'secundario', config.cancelar || 'Cancelar');
+    cancelar.type = 'button';
+    const confirmar = elemento('button', null, config.confirmar || 'Salvar');
+    confirmar.type = 'submit';
+    acoes.append(cancelar, confirmar);
+    formulario.appendChild(acoes);
+    dialogo.appendChild(formulario);
+    document.body.appendChild(dialogo);
+
+    return new Promise((resolver) => {
+      let encerrado = false;
+      const fechar = (resultado) => {
+        if (encerrado) return;
+        encerrado = true;
+        if (dialogo.open) dialogo.close();
+        dialogo.remove();
+        resolver(resultado);
+      };
+      cancelar.addEventListener('click', () => fechar(null));
+      dialogo.addEventListener('cancel', (evento) => {
+        evento.preventDefault();
+        fechar(null);
+      });
+      dialogo.addEventListener('click', (evento) => {
+        if (evento.target === dialogo) fechar(null);
+      });
+      formulario.addEventListener('submit', (evento) => {
+        evento.preventDefault();
+        const valores = {};
+        (config.campos || []).forEach((definicao) => {
+          const bruto = controles[definicao.nome].value;
+          valores[definicao.nome] = definicao.tipo === 'number' ? bruto : bruto.trim();
+        });
+        const aviso = config.validar ? config.validar(valores) : '';
+        if (aviso) {
+          erro.textContent = aviso;
+          erro.hidden = false;
+          return;
+        }
+        fechar(valores);
+      });
+      dialogo.showModal();
+      const primeiro = formulario.querySelector('input, select');
+      if (primeiro) primeiro.focus();
+    });
+  }
+
+  function opcoesUnidade() {
+    return [{ valor: '', texto: 'nao definida' }].concat(
+      estado.unidades.map((unidade) => ({ valor: String(unidade.id), texto: unidade.nome }))
+    );
+  }
+
+  function nomeUnidade(unidadeId) {
+    if (!unidadeId) return '-';
+    const unidade = estado.unidades.find((item) => item.id === unidadeId);
+    return unidade ? unidade.nome : String(unidadeId);
+  }
+
+  function preencherSelectUnidades() {
+    ['unidade-novo-usuario', 'unidade-novo-motorista'].forEach((id) => {
+      const select = document.getElementById(id);
+      if (!select) return;
+      const atual = select.value;
+      select.innerHTML = '';
+      opcoesUnidade().forEach((opcao) => {
+        const item = elemento('option', null, opcao.texto);
+        item.value = opcao.valor;
+        select.appendChild(item);
+      });
+      select.value = atual;
+    });
+  }
+
+  async function carregarUnidades() {
+    try {
+      estado.unidades = await requisitar('GET', '/unidades');
+    } catch (erro) {
+      estado.unidades = [];
+    }
+    preencherSelectUnidades();
+  }
+
+  async function carregarUsuariosMotorista() {
+    try {
+      const dados = await requisitar('GET', '/usuarios?perfil=motorista&ativo=true&tamanho=100');
+      estado.usuariosMotorista = dados.itens;
+    } catch (erro) {
+      estado.usuariosMotorista = [];
+    }
+  }
+
+  function opcoesUsuarioMotorista() {
+    return [{ valor: '', texto: 'nao vinculado' }].concat(
+      estado.usuariosMotorista.map((usuario) => ({ valor: String(usuario.id), texto: usuario.nome }))
+    );
+  }
+
+  async function carregarUsuarios(pagina) {
+    const alvo = pagina || 1;
+    const filtros = new URLSearchParams({ pagina: String(alvo), tamanho: String(estado.usuarios.tamanho) });
+    const nome = document.getElementById('filtro-usuario-nome').value.trim();
+    const perfil = document.getElementById('filtro-usuario-perfil').value;
+    const ativo = document.getElementById('filtro-usuario-ativo').value;
+    if (nome) filtros.set('nome', nome);
+    if (perfil) filtros.set('perfil', perfil);
+    if (ativo) filtros.set('ativo', ativo);
+    const dados = await requisitar('GET', `/usuarios?${filtros.toString()}`);
+    estado.usuarios.itens = dados.itens;
+    estado.usuarios.pagina = dados.pagina;
+    estado.usuarios.total = dados.total;
+    renderUsuarios();
+    renderPaginacao('usuarios', carregarUsuarios);
+  }
+
+  function renderUsuarios() {
+    const corpo = document.getElementById('corpo-usuarios');
+    corpo.innerHTML = '';
+    if (!estado.usuarios.itens.length) {
+      corpo.appendChild(linha(['-', 'nenhum usuario', '-', '-', '-', '-', '-']));
+      return;
+    }
+    estado.usuarios.itens.forEach((usuario) => {
+      const acoes = celulaAcoes([
+        { rotulo: 'Editar', aoClicar: () => editarUsuario(usuario) },
+        { rotulo: usuario.ativo ? 'Inativar' : 'Reativar', aoClicar: () => alternarUsuario(usuario) },
+      ]);
+      corpo.appendChild(linha([
+        usuario.id,
+        usuario.nome,
+        selo(usuario.perfil),
+        nomeUnidade(usuario.unidade_id),
+        usuario.codigo_acesso,
+        usuario.ativo ? 'ativo' : 'inativo',
+        acoes,
+      ]));
+    });
+  }
+
+  async function editarUsuario(usuario) {
+    const valores = await abrirFormulario({
+      titulo: `Editar ${usuario.nome}`,
+      campos: [
+        { nome: 'nome', rotulo: 'Nome', tipo: 'text', atributos: { maxlength: '120' } },
+        { nome: 'perfil', rotulo: 'Perfil', tipo: 'select', opcoes: PERFIS },
+        { nome: 'unidade_id', rotulo: 'Unidade', tipo: 'select', opcoes: opcoesUnidade() },
+      ],
+      valores: { nome: usuario.nome, perfil: usuario.perfil, unidade_id: usuario.unidade_id || '' },
+      validar: (dados) => (dados.nome ? '' : 'Informe o nome.'),
+      confirmar: 'Salvar',
+    });
+    if (!valores) return;
+    try {
+      await requisitar('PATCH', `/usuarios/${usuario.id}`, {
+        nome: valores.nome,
+        perfil: valores.perfil,
+        unidade_id: valores.unidade_id ? Number(valores.unidade_id) : null,
+      });
+      await carregarUsuarios(estado.usuarios.pagina);
+    } catch (erro) {
+      window.alert(erro.message);
+    }
+  }
+
+  async function alternarUsuario(usuario) {
+    if (usuario.ativo) {
+      const confirmado = await abrirModal({
+        titulo: 'Inativar usuario',
+        texto: `${usuario.nome} perdera o acesso ao sistema. O historico permanece.`,
+        confirmar: 'Inativar',
+      });
+      if (confirmado === null) return;
+      try {
+        await requisitar('DELETE', `/usuarios/${usuario.id}`);
+        await carregarUsuarios(estado.usuarios.pagina);
+      } catch (erro) {
+        window.alert(erro.message);
+      }
+      return;
+    }
+    try {
+      await requisitar('POST', `/usuarios/${usuario.id}/reativar`);
+      await carregarUsuarios(estado.usuarios.pagina);
+    } catch (erro) {
+      window.alert(erro.message);
+    }
+  }
+
+  function montarAbaUsuarios() {
+    const painel = elemento('section', 'painel');
+    painel.id = 'aba-usuarios';
+
+    const cartaoLista = elemento('div', 'cartao');
+    cartaoLista.appendChild(elemento('h2', null, 'Usuarios'));
+    cartaoLista.appendChild(elemento('p', 'nota', 'O codigo de acesso tem oito digitos, e gerado pelo sistema e visivel apenas para administrador e gestor.'));
+
+    const filtros = elemento('div', 'grade');
+    const filtroNome = entrada('search', '', { placeholder: 'Nome', id: 'filtro-usuario-nome' });
+    const filtroPerfil = selecao([{ valor: '', texto: 'todos' }].concat(PERFIS), '');
+    filtroPerfil.id = 'filtro-usuario-perfil';
+    const filtroAtivo = selecao([
+      { valor: '', texto: 'todos' },
+      { valor: 'true', texto: 'sim' },
+      { valor: 'false', texto: 'nao' },
+    ], '');
+    filtroAtivo.id = 'filtro-usuario-ativo';
+    filtros.append(
+      rotuloCampo('Nome', filtroNome),
+      rotuloCampo('Perfil', filtroPerfil),
+      rotuloCampo('Ativo', filtroAtivo)
+    );
+    cartaoLista.appendChild(filtros);
+
+    const bloco = elemento('div', 'bloco');
+    const botao = elemento('button', null, 'Filtrar');
+    botao.type = 'button';
+    bloco.appendChild(botao);
+    cartaoLista.appendChild(bloco);
+
+    const tabela = elemento('table', 'tabela');
+    tabela.innerHTML = '<thead><tr><th>ID</th><th>Nome</th><th>Perfil</th><th>Unidade</th><th>Codigo</th><th>Situacao</th><th>Acoes</th></tr></thead>';
+    const corpo = elemento('tbody');
+    corpo.id = 'corpo-usuarios';
+    tabela.appendChild(corpo);
+    cartaoLista.appendChild(tabela);
+
+    const paginacao = elemento('div', 'paginacao');
+    paginacao.id = 'paginacao-usuarios';
+    cartaoLista.appendChild(paginacao);
+    painel.appendChild(cartaoLista);
+
+    const cartaoForm = elemento('div', 'cartao');
+    cartaoForm.appendChild(elemento('h2', null, 'Novo usuario'));
+    cartaoForm.appendChild(elemento('p', 'nota', 'O codigo de acesso e gerado no cadastro e mostrado na lista.'));
+    const formulario = elemento('form');
+    const grade = elemento('div', 'grade');
+    const nomeNovo = entrada('text', '', { maxlength: '120', required: 'required' });
+    const perfilNovo = selecao(PERFIS, 'motorista');
+    const unidadeNovo = selecao(opcoesUnidade(), '');
+    unidadeNovo.id = 'unidade-novo-usuario';
+    grade.append(
+      rotuloCampo('Nome', nomeNovo),
+      rotuloCampo('Perfil', perfilNovo),
+      rotuloCampo('Unidade', unidadeNovo)
+    );
+    formulario.appendChild(grade);
+    const salvar = elemento('button', null, 'Cadastrar usuario');
+    salvar.type = 'submit';
+    formulario.appendChild(salvar);
+    cartaoForm.appendChild(formulario);
+    painel.appendChild(cartaoForm);
+
+    botao.addEventListener('click', () => carregarUsuarios(1).catch((erro) => window.alert(erro.message)));
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const corpoRequisicao = { nome: nomeNovo.value.trim(), perfil: perfilNovo.value };
+      if (!corpoRequisicao.nome) {
+        window.alert('Informe o nome.');
+        return;
+      }
+      if (unidadeNovo.value) corpoRequisicao.unidade_id = Number(unidadeNovo.value);
+      try {
+        await requisitar('POST', '/usuarios', corpoRequisicao);
+        formulario.reset();
+        perfilNovo.value = 'motorista';
+        await carregarUsuarios(1);
+      } catch (erro) {
+        window.alert(erro.message);
+      }
+    });
+
+    return painel;
+  }
+
+  function opcoesCnh() {
+    const hoje = new Date();
+    const limite = new Date();
+    limite.setDate(limite.getDate() + 30);
+    return [
+      { valor: '', texto: 'todas' },
+      { valor: iso(hoje), texto: 'vencidas' },
+      { valor: iso(limite), texto: 'vencendo em 30 dias' },
+    ];
+  }
+
+  async function carregarMotoristas(pagina) {
+    const alvo = pagina || 1;
+    const filtros = new URLSearchParams({ pagina: String(alvo), tamanho: String(estado.motoristas.tamanho) });
+    const nome = document.getElementById('filtro-motorista-nome').value.trim();
+    const ativo = document.getElementById('filtro-motorista-ativo').value;
+    const cnh = document.getElementById('filtro-motorista-cnh').value;
+    if (nome) filtros.set('nome', nome);
+    if (ativo) filtros.set('ativo', ativo);
+    if (cnh) filtros.set('cnh_ate', cnh);
+    const dados = await requisitar('GET', `/motoristas?${filtros.toString()}`);
+    estado.motoristas.itens = dados.itens;
+    estado.motoristas.pagina = dados.pagina;
+    estado.motoristas.total = dados.total;
+    renderMotoristas();
+    renderPaginacao('motoristas', carregarMotoristas);
+  }
+
+  function renderMotoristas() {
+    const corpo = document.getElementById('corpo-motoristas');
+    corpo.innerHTML = '';
+    if (!estado.motoristas.itens.length) {
+      corpo.appendChild(linha(['-', 'nenhum motorista', '-', '-', '-', '-', '-', '-']));
+      return;
+    }
+    estado.motoristas.itens.forEach((motorista) => {
+      const acoes = celulaAcoes([
+        { rotulo: 'Editar', aoClicar: () => editarMotorista(motorista) },
+        { rotulo: motorista.ativo ? 'Inativar' : 'Reativar', aoClicar: () => alternarMotorista(motorista) },
+      ]);
+      corpo.appendChild(linha([
+        motorista.id,
+        motorista.nome,
+        motorista.cnh_categoria,
+        dataCurta(motorista.cnh_validade),
+        selo(motorista.cnh_situacao),
+        motorista.telefone || '-',
+        motorista.ativo ? 'sim' : 'nao',
+        acoes,
+      ]));
+    });
+  }
+
+  function camposMotorista() {
+    return [
+      { nome: 'nome', rotulo: 'Nome completo', tipo: 'text', atributos: { maxlength: '120' } },
+      { nome: 'cpf', rotulo: 'CPF', tipo: 'text', atributos: { inputmode: 'numeric', maxlength: '14' } },
+      { nome: 'cnh_numero', rotulo: 'Numero da CNH', tipo: 'text', atributos: { maxlength: '20' } },
+      { nome: 'cnh_categoria', rotulo: 'Categoria da CNH', tipo: 'select', opcoes: CATEGORIAS_CNH.map((item) => ({ valor: item, texto: item })) },
+      { nome: 'cnh_validade', rotulo: 'Validade da CNH', tipo: 'date' },
+      { nome: 'telefone', rotulo: 'Telefone', tipo: 'text', atributos: { maxlength: '20' } },
+      { nome: 'unidade_id', rotulo: 'Unidade', tipo: 'select', opcoes: opcoesUnidade() },
+      { nome: 'usuario_id', rotulo: 'Usuario vinculado', tipo: 'select', opcoes: opcoesUsuarioMotorista() },
+    ];
+  }
+
+  function validarMotorista(dados) {
+    if (!dados.nome) return 'Informe o nome.';
+    if (!dados.cpf) return 'Informe o CPF.';
+    if (!dados.cnh_numero) return 'Informe o numero da CNH.';
+    if (!dados.cnh_validade) return 'Informe a validade da CNH.';
+    return '';
+  }
+
+  function corpoMotorista(valores) {
+    const corpo = {
+      nome: valores.nome,
+      cpf: valores.cpf,
+      cnh_numero: valores.cnh_numero,
+      cnh_categoria: valores.cnh_categoria,
+      cnh_validade: valores.cnh_validade,
+      telefone: valores.telefone ? valores.telefone : null,
+      unidade_id: valores.unidade_id ? Number(valores.unidade_id) : null,
+      usuario_id: valores.usuario_id ? Number(valores.usuario_id) : null,
+    };
+    return corpo;
+  }
+
+  async function editarMotorista(motorista) {
+    const valores = await abrirFormulario({
+      titulo: `Editar ${motorista.nome}`,
+      campos: camposMotorista(),
+      valores: {
+        nome: motorista.nome,
+        cpf: '',
+        cnh_numero: '',
+        cnh_categoria: motorista.cnh_categoria,
+        cnh_validade: motorista.cnh_validade,
+        telefone: motorista.telefone || '',
+        unidade_id: motorista.unidade_id || '',
+        usuario_id: motorista.usuario_id || '',
+      },
+      validar: (dados) => {
+        if (!dados.nome) return 'Informe o nome.';
+        if (!dados.cnh_validade) return 'Informe a validade da CNH.';
+        return '';
+      },
+      confirmar: 'Salvar',
+    });
+    if (!valores) return;
+    const corpo = {
+      nome: valores.nome,
+      cnh_categoria: valores.cnh_categoria,
+      cnh_validade: valores.cnh_validade,
+      telefone: valores.telefone ? valores.telefone : null,
+      unidade_id: valores.unidade_id ? Number(valores.unidade_id) : null,
+      usuario_id: valores.usuario_id ? Number(valores.usuario_id) : null,
+    };
+    if (valores.cpf) corpo.cpf = valores.cpf;
+    if (valores.cnh_numero) corpo.cnh_numero = valores.cnh_numero;
+    try {
+      await requisitar('PATCH', `/motoristas/${motorista.id}`, corpo);
+      await carregarMotoristas(estado.motoristas.pagina);
+    } catch (erro) {
+      window.alert(erro.message);
+    }
+  }
+
+  async function alternarMotorista(motorista) {
+    if (motorista.ativo) {
+      const confirmado = await abrirModal({
+        titulo: 'Inativar motorista',
+        texto: `${motorista.nome} deixara de aparecer nas solicitacoes. O historico permanece.`,
+        confirmar: 'Inativar',
+      });
+      if (confirmado === null) return;
+      try {
+        await requisitar('DELETE', `/motoristas/${motorista.id}`);
+        await carregarMotoristas(estado.motoristas.pagina);
+      } catch (erro) {
+        window.alert(erro.message);
+      }
+      return;
+    }
+    try {
+      await requisitar('POST', `/motoristas/${motorista.id}/reativar`);
+      await carregarMotoristas(estado.motoristas.pagina);
+    } catch (erro) {
+      window.alert(erro.message);
+    }
+  }
+
+  function montarAbaMotoristas() {
+    const painel = elemento('section', 'painel');
+    painel.id = 'aba-motoristas';
+
+    const cartaoLista = elemento('div', 'cartao');
+    cartaoLista.appendChild(elemento('h2', null, 'Motoristas'));
+    cartaoLista.appendChild(elemento('p', 'nota', 'CPF e numero da CNH aparecem apenas no detalhe, para administrador e gestor.'));
+
+    const filtros = elemento('div', 'grade');
+    const filtroNome = entrada('search', '', { placeholder: 'Nome', id: 'filtro-motorista-nome' });
+    const filtroAtivo = selecao([
+      { valor: '', texto: 'todos' },
+      { valor: 'true', texto: 'sim' },
+      { valor: 'false', texto: 'nao' },
+    ], '');
+    filtroAtivo.id = 'filtro-motorista-ativo';
+    const filtroCnh = selecao(opcoesCnh(), '');
+    filtroCnh.id = 'filtro-motorista-cnh';
+    filtros.append(
+      rotuloCampo('Nome', filtroNome),
+      rotuloCampo('Ativo', filtroAtivo),
+      rotuloCampo('CNH', filtroCnh)
+    );
+    cartaoLista.appendChild(filtros);
+
+    const bloco = elemento('div', 'bloco');
+    const botao = elemento('button', null, 'Filtrar');
+    botao.type = 'button';
+    bloco.appendChild(botao);
+    cartaoLista.appendChild(bloco);
+
+    const tabela = elemento('table', 'tabela');
+    tabela.innerHTML = '<thead><tr><th>ID</th><th>Nome</th><th>Categoria</th><th>Validade</th><th>CNH</th><th>Telefone</th><th>Ativo</th><th>Acoes</th></tr></thead>';
+    const corpo = elemento('tbody');
+    corpo.id = 'corpo-motoristas';
+    tabela.appendChild(corpo);
+    cartaoLista.appendChild(tabela);
+
+    const paginacao = elemento('div', 'paginacao');
+    paginacao.id = 'paginacao-motoristas';
+    cartaoLista.appendChild(paginacao);
+    painel.appendChild(cartaoLista);
+
+    const cartaoForm = elemento('div', 'cartao');
+    cartaoForm.appendChild(elemento('h2', null, 'Novo motorista'));
+    cartaoForm.appendChild(elemento('p', 'nota', 'O usuario vinculado precisa ter perfil motorista e nao pode estar em outro cadastro.'));
+    const formulario = elemento('form');
+    const grade = elemento('div', 'grade');
+    const nomeNovo = entrada('text', '', { maxlength: '120', required: 'required' });
+    const cpfNovo = entrada('text', '', { inputmode: 'numeric', maxlength: '14' });
+    const cnhNovo = entrada('text', '', { maxlength: '20' });
+    const categoriaNova = selecao(CATEGORIAS_CNH.map((item) => ({ valor: item, texto: item })), 'B');
+    const validadeNova = entrada('date', '');
+    const telefoneNovo = entrada('text', '', { maxlength: '20' });
+    const unidadeNovo = selecao(opcoesUnidade(), '');
+    unidadeNovo.id = 'unidade-novo-motorista';
+    const usuarioNovo = selecao(opcoesUsuarioMotorista(), '');
+    grade.append(
+      rotuloCampo('Nome completo', nomeNovo),
+      rotuloCampo('CPF', cpfNovo),
+      rotuloCampo('Numero da CNH', cnhNovo),
+      rotuloCampo('Categoria da CNH', categoriaNova),
+      rotuloCampo('Validade da CNH', validadeNova),
+      rotuloCampo('Telefone', telefoneNovo),
+      rotuloCampo('Unidade', unidadeNovo),
+      rotuloCampo('Usuario vinculado', usuarioNovo)
+    );
+    formulario.appendChild(grade);
+    const salvar = elemento('button', null, 'Cadastrar motorista');
+    salvar.type = 'submit';
+    formulario.appendChild(salvar);
+    cartaoForm.appendChild(formulario);
+    painel.appendChild(cartaoForm);
+
+    botao.addEventListener('click', () => carregarMotoristas(1).catch((erro) => window.alert(erro.message)));
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const valores = {
+        nome: nomeNovo.value.trim(),
+        cpf: cpfNovo.value.trim(),
+        cnh_numero: cnhNovo.value.trim(),
+        cnh_categoria: categoriaNova.value,
+        cnh_validade: validadeNova.value,
+        telefone: telefoneNovo.value.trim(),
+        unidade_id: unidadeNovo.value,
+        usuario_id: usuarioNovo.value,
+      };
+      const aviso = validarMotorista(valores);
+      if (aviso) {
+        window.alert(aviso);
+        return;
+      }
+      try {
+        await requisitar('POST', '/motoristas', corpoMotorista(valores));
+        formulario.reset();
+        categoriaNova.value = 'B';
+        await carregarMotoristas(1);
+        await carregarUsuariosMotorista();
+        usuarioNovo.innerHTML = '';
+        opcoesUsuarioMotorista().forEach((opcao) => {
+          const item = elemento('option', null, opcao.texto);
+          item.value = opcao.valor;
+          usuarioNovo.appendChild(item);
+        });
+      } catch (erro) {
+        window.alert(erro.message);
+      }
+    });
+
+    return painel;
+  }
+
+  function montarAbas() {
+    const barra = document.getElementById('abas');
+    const conteudo = document.getElementById('conteudo');
+    if (!barra || !conteudo || document.getElementById('aba-usuarios')) return;
+
+    const abaUsuarios = elemento('button', 'aba', 'Usuarios');
+    abaUsuarios.type = 'button';
+    abaUsuarios.dataset.aba = 'usuarios';
+    abaUsuarios.hidden = true;
+
+    const abaMotoristas = elemento('button', 'aba', 'Motoristas');
+    abaMotoristas.type = 'button';
+    abaMotoristas.dataset.aba = 'motoristas';
+    abaMotoristas.hidden = true;
+
+    barra.append(abaUsuarios, abaMotoristas);
+    conteudo.append(montarAbaUsuarios(), montarAbaMotoristas());
+
+    abaUsuarios.addEventListener('click', () => {
+      ativarAba('usuarios');
+      carregarUsuarios(estado.usuarios.pagina).catch((erro) => window.alert(erro.message));
+    });
+
+    abaMotoristas.addEventListener('click', () => {
+      ativarAba('motoristas');
+      carregarUsuariosMotorista()
+        .then(() => carregarMotoristas(estado.motoristas.pagina))
+        .catch((erro) => window.alert(erro.message));
+    });
+  }
+
+  function revelarAbas() {
+    if (!podeCadastrar()) return;
+    ['usuarios', 'motoristas'].forEach((nome) => {
+      const aba = document.querySelector(`[data-aba="${nome}"]`);
+      if (aba) aba.hidden = false;
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    injetarEstilos();
+    montarAbas();
+    const alvo = document.getElementById('usuario');
+    if (!alvo) return;
+    const aplicar = () => {
+      if (alvo.hidden) return;
+      revelarAbas();
+      carregarUnidades();
+    };
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(aplicar).observe(alvo, { attributes: true, attributeFilter: ['hidden'] });
+    }
+    aplicar();
+  });
+})();
