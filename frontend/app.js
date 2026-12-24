@@ -1320,7 +1320,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
   }
 
   function preencherSelectUnidades() {
-    ['unidade-novo-usuario', 'unidade-novo-motorista'].forEach((id) => {
+    ['unidade-novo-usuario'].forEach((id) => {
       const select = document.getElementById(id);
       if (!select) return;
       const atual = select.value;
@@ -1595,8 +1595,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
       { nome: 'cnh_categoria', rotulo: 'Categoria da CNH', tipo: 'select', opcoes: CATEGORIAS_CNH.map((item) => ({ valor: item, texto: item })) },
       { nome: 'cnh_validade', rotulo: 'Validade da CNH', tipo: 'date' },
       { nome: 'telefone', rotulo: 'Telefone', tipo: 'text', atributos: { maxlength: '20' } },
-      { nome: 'unidade_id', rotulo: 'Unidade', tipo: 'select', opcoes: opcoesUnidade() },
-      { nome: 'usuario_id', rotulo: 'Usuario vinculado', tipo: 'select', opcoes: opcoesUsuarioMotorista() },
     ];
   }
 
@@ -1616,8 +1614,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
       cnh_categoria: valores.cnh_categoria,
       cnh_validade: valores.cnh_validade,
       telefone: valores.telefone ? valores.telefone : null,
-      unidade_id: valores.unidade_id ? Number(valores.unidade_id) : null,
-      usuario_id: valores.usuario_id ? Number(valores.usuario_id) : null,
     };
     return corpo;
   }
@@ -1633,8 +1629,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
         cnh_categoria: motorista.cnh_categoria,
         cnh_validade: motorista.cnh_validade,
         telefone: motorista.telefone || '',
-        unidade_id: motorista.unidade_id || '',
-        usuario_id: motorista.usuario_id || '',
       },
       validar: (dados) => {
         if (!dados.nome) return 'Informe o nome.';
@@ -1649,8 +1643,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
       cnh_categoria: valores.cnh_categoria,
       cnh_validade: valores.cnh_validade,
       telefone: valores.telefone ? valores.telefone : null,
-      unidade_id: valores.unidade_id ? Number(valores.unidade_id) : null,
-      usuario_id: valores.usuario_id ? Number(valores.usuario_id) : null,
     };
     if (valores.cpf) corpo.cpf = valores.cpf;
     if (valores.cnh_numero) corpo.cnh_numero = valores.cnh_numero;
@@ -1731,7 +1723,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
 
     const cartaoForm = elemento('div', 'cartao');
     cartaoForm.appendChild(elemento('h2', null, 'Novo motorista'));
-    cartaoForm.appendChild(elemento('p', 'nota', 'O usuario vinculado precisa ter perfil motorista e nao pode estar em outro cadastro.'));
     const formulario = elemento('form');
     const grade = elemento('div', 'grade');
     const nomeNovo = entrada('text', '', { maxlength: '120', required: 'required' });
@@ -1740,18 +1731,13 @@ document.addEventListener('DOMContentLoaded', iniciar);
     const categoriaNova = selecao(CATEGORIAS_CNH.map((item) => ({ valor: item, texto: item })), 'B');
     const validadeNova = entrada('date', '');
     const telefoneNovo = entrada('text', '', { maxlength: '20' });
-    const unidadeNovo = selecao(opcoesUnidade(), '');
-    unidadeNovo.id = 'unidade-novo-motorista';
-    const usuarioNovo = selecao(opcoesUsuarioMotorista(), '');
     grade.append(
       rotuloCampo('Nome completo', nomeNovo),
       rotuloCampo('CPF', cpfNovo),
       rotuloCampo('Numero da CNH', cnhNovo),
       rotuloCampo('Categoria da CNH', categoriaNova),
       rotuloCampo('Validade da CNH', validadeNova),
-      rotuloCampo('Telefone', telefoneNovo),
-      rotuloCampo('Unidade', unidadeNovo),
-      rotuloCampo('Usuario vinculado', usuarioNovo)
+      rotuloCampo('Telefone', telefoneNovo)
     );
     formulario.appendChild(grade);
     const salvar = elemento('button', null, 'Cadastrar motorista');
@@ -1770,8 +1756,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
         cnh_categoria: categoriaNova.value,
         cnh_validade: validadeNova.value,
         telefone: telefoneNovo.value.trim(),
-        unidade_id: unidadeNovo.value,
-        usuario_id: usuarioNovo.value,
       };
       const aviso = validarMotorista(valores);
       if (aviso) {
@@ -1783,13 +1767,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
         formulario.reset();
         categoriaNova.value = 'B';
         await carregarMotoristas(1);
-        await carregarUsuariosMotorista();
-        usuarioNovo.innerHTML = '';
-        opcoesUsuarioMotorista().forEach((opcao) => {
-          const item = elemento('option', null, opcao.texto);
-          item.value = opcao.valor;
-          usuarioNovo.appendChild(item);
-        });
       } catch (erro) {
         window.alert(erro.message);
       }
@@ -1823,9 +1800,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
 
     abaMotoristas.addEventListener('click', () => {
       ativarAba('motoristas');
-      carregarUsuariosMotorista()
-        .then(() => carregarMotoristas(estado.motoristas.pagina))
-        .catch((erro) => window.alert(erro.message));
+      carregarMotoristas(estado.motoristas.pagina).catch((erro) => window.alert(erro.message));
     });
   }
 
