@@ -1,4 +1,4 @@
-posto: str = Field(min_length=1, max_length=120)"""Schemas do abastecimento.
+﻿"""Schemas do abastecimento.
 
 Veiculo, motorista e movimentacao vem da movimentacao ativa do usuario.
 A foto do comprovante e obrigatoria e e validada no servico (anexo).
