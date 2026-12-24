@@ -41,10 +41,15 @@ class AnexoRepositorio:
         )
         return self.db.execute(consulta).scalars().all()
 
-    def listar_por_ordem_manutencao(
-        self,
-        ordem_manutencao_id: int,
-    ) -> Sequence[Anexo]:
+    def listar_por_documento(self, documento_id: int) -> Sequence[Anexo]:
+        consulta = (
+            select(Anexo)
+            .where(Anexo.documento_id == documento_id)
+            .order_by(Anexo.id)
+        )
+        return self.db.execute(consulta).scalars().all()
+
+    def listar_por_ordem_manutencao(self, ordem_manutencao_id: int) -> Sequence[Anexo]:
         consulta = (
             select(Anexo)
             .where(Anexo.ordem_manutencao_id == ordem_manutencao_id)

@@ -18,7 +18,7 @@ class MovimentacaoSolicitar(SchemaEntrada):
     """Pedido de veiculo. Sem destino, motivo ou previsao de retorno."""
 
     veiculo_id: int
-    motorista_id: int
+    motorista_id: int | None = None
 
 
 class MovimentacaoLiberar(SchemaEntrada):

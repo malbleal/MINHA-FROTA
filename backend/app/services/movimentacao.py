@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timezone
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflito, NaoEncontrado, RegraNegada
@@ -11,6 +12,8 @@ from app.models.anotacao_movimentacao import AnotacaoMovimentacao
 from app.models.enums import StatusMovimentacao, StatusVeiculo
 from app.models.motorista import Motorista
 from app.models.movimentacao import Movimentacao
+from app.models.usuario import Usuario
+from app.repositories.motorista import MotoristaRepositorio
 from app.repositories.movimentacao import MovimentacaoRepositorio
 from app.repositories.veiculo import VeiculoRepositorio
 from app.schemas.movimentacao import (
@@ -30,6 +33,7 @@ class MovimentacaoServico:
         self.db = db
         self.movimentacoes = MovimentacaoRepositorio(db)
         self.veiculos = VeiculoRepositorio(db)
+        self.motoristas = MotoristaRepositorio(db)
 
     def obter(self, movimentacao_id: int) -> Movimentacao:
         movimentacao = self.movimentacoes.obter(movimentacao_id)
@@ -52,10 +56,7 @@ class MovimentacaoServico:
             raise Conflito(
                 f"Veiculo indisponivel (status {veiculo.status.value})."
             )
-
-        motorista = self.db.get(Motorista, dados.motorista_id)
-        if motorista is None:
-            raise NaoEncontrado("Motorista nao encontrado.")
+        motorista = self._motorista_da_sessao(usuario_solicitante_id)
         if not motorista.ativo:
             raise RegraNegada("Motorista inativo nao pode solicitar veiculo.")
         if self.movimentacoes.aberta_do_motorista(motorista.id) is not None:
@@ -73,6 +74,26 @@ class MovimentacaoServico:
         self.db.commit()
         return movimentacao
 
+    def _motorista_da_sessao(self, usuario_id: int) -> Motorista:
+        """Resolve o motorista pelo usuario da sessao, sem aceitar outro nome."""
+        motorista = self.motoristas.obter_por_usuario(usuario_id)
+        if motorista is not None:
+            return motorista
+        usuario = self.db.get(Usuario, usuario_id)
+        if usuario is None:
+            raise NaoEncontrado("Usuario da sessao nao encontrado.")
+        consulta = (
+            select(Motorista)
+            .where(Motorista.usuario_id.is_(None))
+            .where(func.lower(Motorista.nome) == usuario.nome.strip().lower())
+        )
+        motorista = self.db.execute(consulta).scalars().first()
+        if motorista is None:
+            raise NaoEncontrado(
+                "Nenhum motorista vinculado ao usuario da sessao."
+            )
+        self.motoristas.atualizar(motorista, {"usuario_id": usuario.id})
+        return motorista
     def liberar(
         self,
         movimentacao_id: int,

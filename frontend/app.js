@@ -1853,3 +1853,504 @@ document.addEventListener('DOMContentLoaded', iniciar);
     aplicar();
   });
 })();
+
+/* === Documentos do veiculo === */
+(function () {
+  const PERFIS_DOCUMENTO = ['administrador', 'gestor'];
+  const TIPOS_DOCUMENTO = [
+    { valor: 'crlv', texto: 'CRLV' },
+    { valor: 'seguro', texto: 'Seguro' },
+    { valor: 'ipva', texto: 'IPVA' },
+    { valor: 'licenciamento', texto: 'Licenciamento' },
+    { valor: 'outro', texto: 'Outro' },
+  ];
+
+  PODE.documento = PERFIS_DOCUMENTO;
+  estado.documentos = { itens: [], pagina: 1, tamanho: 20, total: 0, selecionado: null };
+
+  function el(tag, classe, conteudo) {
+    const no = document.createElement(tag);
+    if (classe) no.className = classe;
+    if (conteudo !== undefined && conteudo !== null) no.textContent = conteudo;
+    return no;
+  }
+
+  function rotulo(textoRotulo, controle) {
+    const etiqueta = el('label');
+    etiqueta.appendChild(el('span', null, textoRotulo));
+    etiqueta.appendChild(controle);
+    return etiqueta;
+  }
+
+  function campo(tipo, valor, atributos) {
+    const entrada = el('input');
+    entrada.type = tipo;
+    entrada.value = valor === null || valor === undefined ? '' : String(valor);
+    Object.entries(atributos || {}).forEach(([chave, conteudo]) => entrada.setAttribute(chave, conteudo));
+    return entrada;
+  }
+
+  function selecao(opcoes, valor) {
+    const caixa = el('select');
+    opcoes.forEach((opcao) => {
+      const item = el('option', null, opcao.texto);
+      item.value = opcao.valor;
+      caixa.appendChild(item);
+    });
+    caixa.value = valor === null || valor === undefined ? '' : String(valor);
+    return caixa;
+  }
+
+  function dataBr(valor) {
+    if (!valor) return '-';
+    const partes = String(valor).split('-');
+    if (partes.length === 3) return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    return String(valor);
+  }
+
+  function isoLimite(dias) {
+    const alvo = new Date();
+    alvo.setDate(alvo.getDate() + dias);
+    alvo.setMinutes(alvo.getMinutes() - alvo.getTimezoneOffset());
+    return alvo.toISOString().slice(0, 10);
+  }
+
+  function situacao(validade) {
+    if (!validade) return { texto: 'sem validade', classe: 'encerrada' };
+    const alvo = new Date(`${validade}T00:00:00`);
+    if (Number.isNaN(alvo.getTime())) return { texto: validade, classe: 'encerrada' };
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const dias = Math.round((alvo.getTime() - hoje.getTime()) / 86400000);
+    if (dias < 0) return { texto: 'vencido', classe: 'vencida' };
+    if (dias <= 30) return { texto: `vence em ${dias} dia(s)`, classe: 'alerta' };
+    return { texto: 'regular', classe: 'regular' };
+  }
+
+  function placaDe(veiculoId) {
+    const veiculo = estado.veiculos.todos.find((item) => item.id === veiculoId);
+    return veiculo ? veiculo.placa : String(veiculoId);
+  }
+
+  function opcoesVeiculo() {
+    return estado.veiculos.todos.map((veiculo) => ({
+      valor: String(veiculo.id),
+      texto: `${veiculo.placa} - ${veiculo.marca} ${veiculo.modelo}`,
+    }));
+  }
+
+  function injetarEstilo() {
+    if (document.getElementById('estilo-documentos')) return;
+    const estilo = el('style');
+    estilo.id = 'estilo-documentos';
+    estilo.textContent =
+      '.selo.regular{color:var(--ok);border-color:var(--ok)}' +
+      '.selo.alerta{color:var(--alerta);border-color:var(--alerta)}' +
+      '.selo.vencida{color:var(--erro);border-color:var(--erro)}' +
+      '#documento-detalhe{scroll-margin-top:calc(var(--altura-abas) + 0.75rem)}';
+    document.head.appendChild(estilo);
+  }
+
+  function abrirFormulario(config) {
+    if (!suportaDialogo()) return Promise.resolve(null);
+    const dialogo = el('dialog', 'modal');
+    const formulario = el('form', 'modal-cartao');
+    formulario.method = 'dialog';
+    formulario.appendChild(el('h2', 'modal-titulo', config.titulo));
+
+    const grade = el('div', 'grade');
+    const controles = {};
+    config.campos.forEach((definicao) => {
+      const atual = config.valores ? config.valores[definicao.nome] : '';
+      const controle = definicao.tipo === 'select'
+        ? selecao(definicao.opcoes || [], atual)
+        : campo(definicao.tipo || 'text', atual, definicao.atributos);
+      controles[definicao.nome] = controle;
+      grade.appendChild(rotulo(definicao.rotulo, controle));
+    });
+    formulario.appendChild(grade);
+
+    const erro = el('p', 'modal-erro');
+    erro.hidden = true;
+    formulario.appendChild(erro);
+
+    const acoes = el('div', 'modal-acoes');
+    const cancelar = el('button', 'secundario', 'Cancelar');
+    cancelar.type = 'button';
+    const confirmar = el('button', null, config.confirmar || 'Salvar');
+    confirmar.type = 'submit';
+    acoes.append(cancelar, confirmar);
+    formulario.appendChild(acoes);
+    dialogo.appendChild(formulario);
+    document.body.appendChild(dialogo);
+
+    return new Promise((resolver) => {
+      let encerrado = false;
+      const fechar = (resultado) => {
+        if (encerrado) return;
+        encerrado = true;
+        if (dialogo.open) dialogo.close();
+        dialogo.remove();
+        resolver(resultado);
+      };
+      cancelar.addEventListener('click', () => fechar(null));
+      dialogo.addEventListener('cancel', (evento) => {
+        evento.preventDefault();
+        fechar(null);
+      });
+      dialogo.addEventListener('click', (evento) => {
+        if (evento.target === dialogo) fechar(null);
+      });
+      formulario.addEventListener('submit', (evento) => {
+        evento.preventDefault();
+        const valores = {};
+        config.campos.forEach((definicao) => {
+          const bruto = controles[definicao.nome].value;
+          valores[definicao.nome] = definicao.tipo === 'number' ? bruto : bruto.trim();
+        });
+        const aviso = config.validar ? config.validar(valores) : '';
+        if (aviso) {
+          erro.textContent = aviso;
+          erro.hidden = false;
+          return;
+        }
+        fechar(valores);
+      });
+      dialogo.showModal();
+      const primeiro = formulario.querySelector('input, select');
+      if (primeiro) primeiro.focus();
+    });
+  }
+
+  async function carregarDocumentos(pagina) {
+    const alvo = pagina || 1;
+    const filtros = new URLSearchParams({ pagina: String(alvo), tamanho: String(estado.documentos.tamanho) });
+    const veiculo = document.getElementById('filtro-documento-veiculo').value;
+    const tipo = document.getElementById('filtro-documento-tipo').value;
+    const vencer = document.getElementById('filtro-documento-vencer').checked;
+    if (veiculo) filtros.set('veiculo_id', veiculo);
+    if (tipo) filtros.set('tipo', tipo);
+    if (vencer) filtros.set('validade_ate', isoLimite(30));
+    const dados = await requisitar('GET', `/documentos?${filtros.toString()}`);
+    estado.documentos.itens = dados.itens;
+    estado.documentos.pagina = dados.pagina;
+    estado.documentos.total = dados.total;
+    renderDocumentos();
+    renderPaginacao('documentos', carregarDocumentos);
+  }
+
+  function renderDocumentos() {
+    const corpo = document.getElementById('corpo-documentos');
+    corpo.innerHTML = '';
+    if (!estado.documentos.itens.length) {
+      corpo.appendChild(linha(['-', 'nenhum documento', '-', '-', '-', '-', '-', '-', '-']));
+      return;
+    }
+    estado.documentos.itens.forEach((documento) => {
+      const atual = situacao(documento.validade);
+      const acoes = celulaAcoes([
+        { rotulo: 'Anexos', acao: 'documento', aoClicar: () => abrirAnexos(documento) },
+        { rotulo: 'Editar', acao: 'documento', aoClicar: () => editarDocumento(documento) },
+        {
+          rotulo: documento.ativo ? 'Inativar' : 'Reativar',
+          acao: 'documento',
+          aoClicar: () => alternarDocumento(documento),
+        },
+      ]);
+      corpo.appendChild(linha([
+        documento.id,
+        placaDe(documento.veiculo_id),
+        documento.tipo,
+        documento.numero || '-',
+        dataBr(documento.emissao),
+        dataBr(documento.validade),
+        el('span', `selo ${atual.classe}`, atual.texto),
+        documento.ativo ? 'sim' : 'nao',
+        acoes,
+      ]));
+    });
+  }
+
+  async function abrirAnexos(documento) {
+    estado.documentos.selecionado = documento.id;
+    const painel = document.getElementById('documento-detalhe');
+    painel.hidden = false;
+    document.getElementById('documento-detalhe-id').textContent = `#${documento.id} - ${placaDe(documento.veiculo_id)}`;
+    revelar(painel);
+    await listarAnexos();
+  }
+
+  async function listarAnexos() {
+    const lista = document.getElementById('lista-anexos-documento');
+    lista.innerHTML = '';
+    if (!estado.documentos.selecionado) return;
+    try {
+      const anexos = await requisitar('GET', `/documentos/${estado.documentos.selecionado}/anexos`);
+      if (!anexos.length) {
+        lista.appendChild(el('li', 'vazio', 'nenhum anexo'));
+        return;
+      }
+      anexos.forEach((anexo) => {
+        lista.appendChild(el('li', 'registro ok', `${anexo.nome_arquivo} - ${dataHora(anexo.criado_em)}`));
+      });
+    } catch (erro) {
+      lista.appendChild(el('li', 'registro erro', erro.message));
+    }
+  }
+
+  async function enviarAnexos() {
+    if (!estado.documentos.selecionado) return;
+    const entrada = document.getElementById('documento-arquivos');
+    const arquivos = Array.from(entrada.files || []);
+    if (!arquivos.length) {
+      window.alert('Selecione ao menos um arquivo.');
+      return;
+    }
+    const corpo = new FormData();
+    arquivos.forEach((arquivo) => corpo.append('arquivos', arquivo));
+    try {
+      await requisitar('POST', `/documentos/${estado.documentos.selecionado}/anexos`, corpo);
+      entrada.value = '';
+      await listarAnexos();
+    } catch (erro) {
+      window.alert(erro.message);
+    }
+  }
+
+  function camposDocumento() {
+    return [
+      { nome: 'veiculo_id', rotulo: 'Veiculo', tipo: 'select', opcoes: opcoesVeiculo() },
+      { nome: 'tipo', rotulo: 'Tipo', tipo: 'select', opcoes: TIPOS_DOCUMENTO },
+      { nome: 'numero', rotulo: 'Numero / apolice', tipo: 'text', atributos: { maxlength: '60' } },
+      { nome: 'emissao', rotulo: 'Emissao', tipo: 'date' },
+      { nome: 'validade', rotulo: 'Validade', tipo: 'date' },
+    ];
+  }
+
+  function corpoDocumento(valores) {
+    return {
+      veiculo_id: Number(valores.veiculo_id),
+      tipo: valores.tipo,
+      numero: valores.numero ? valores.numero : null,
+      emissao: valores.emissao ? valores.emissao : null,
+      validade: valores.validade ? valores.validade : null,
+    };
+  }
+
+  function validarPeriodo(valores) {
+    if (!valores.veiculo_id) return 'Selecione o veiculo.';
+    if (valores.emissao && valores.validade && valores.validade < valores.emissao) {
+      return 'Validade nao pode ser anterior a emissao.';
+    }
+    return '';
+  }
+
+  async function editarDocumento(documento) {
+    const valores = await abrirFormulario({
+      titulo: `Editar documento #${documento.id}`,
+      campos: camposDocumento(),
+      valores: {
+        veiculo_id: documento.veiculo_id,
+        tipo: documento.tipo,
+        numero: documento.numero || '',
+        emissao: documento.emissao || '',
+        validade: documento.validade || '',
+      },
+      validar: validarPeriodo,
+      confirmar: 'Salvar',
+    });
+    if (!valores) return;
+    try {
+      await requisitar('PATCH', `/documentos/${documento.id}`, corpoDocumento(valores));
+      await carregarDocumentos(estado.documentos.pagina);
+    } catch (erro) {
+      window.alert(erro.message);
+    }
+  }
+
+  async function alternarDocumento(documento) {
+    if (documento.ativo) {
+      const confirmado = await abrirModal({
+        titulo: 'Inativar documento',
+        texto: `O documento #${documento.id} deixara de contar nos alertas de validade. O historico permanece.`,
+        confirmar: 'Inativar',
+      });
+      if (confirmado === null) return;
+      try {
+        await requisitar('DELETE', `/documentos/${documento.id}`);
+        await carregarDocumentos(estado.documentos.pagina);
+      } catch (erro) {
+        window.alert(erro.message);
+      }
+      return;
+    }
+    try {
+      await requisitar('POST', `/documentos/${documento.id}/reativar`);
+      await carregarDocumentos(estado.documentos.pagina);
+    } catch (erro) {
+      window.alert(erro.message);
+    }
+  }
+
+  function montarAbaDocumentos() {
+    const painel = el('section', 'painel');
+    painel.id = 'aba-documentos';
+
+    const cartaoLista = el('div', 'cartao');
+    cartaoLista.appendChild(el('h2', null, 'Documentos dos veiculos'));
+    cartaoLista.appendChild(el('p', 'nota', 'Validades com alerta de 30 dias. Os anexos ficam no armazenamento local do servidor.'));
+
+    const filtros = el('div', 'grade');
+    const filtroVeiculo = selecao([{ valor: '', texto: 'todos' }].concat(opcoesVeiculo()), '');
+    filtroVeiculo.id = 'filtro-documento-veiculo';
+    const filtroTipo = selecao([{ valor: '', texto: 'todos' }].concat(TIPOS_DOCUMENTO), '');
+    filtroTipo.id = 'filtro-documento-tipo';
+    filtros.append(rotulo('Veiculo', filtroVeiculo), rotulo('Tipo', filtroTipo));
+    cartaoLista.appendChild(filtros);
+
+    const checks = el('div', 'checks');
+    const etiquetaVencer = el('label');
+    const vencer = campo('checkbox', '', { id: 'filtro-documento-vencer' });
+    etiquetaVencer.append(vencer, el('span', null, 'Somente vencidos ou a vencer'));
+    checks.appendChild(etiquetaVencer);
+    cartaoLista.appendChild(checks);
+
+    const bloco = el('div', 'bloco');
+    const botao = el('button', null, 'Filtrar');
+    botao.type = 'button';
+    bloco.appendChild(botao);
+    cartaoLista.appendChild(bloco);
+
+    const tabela = el('table', 'tabela');
+    tabela.innerHTML = '<thead><tr><th>ID</th><th>Veiculo</th><th>Tipo</th><th>Numero</th><th>Emissao</th><th>Validade</th><th>Situacao</th><th>Ativo</th><th>Acoes</th></tr></thead>';
+    const corpo = el('tbody');
+    corpo.id = 'corpo-documentos';
+    tabela.appendChild(corpo);
+    cartaoLista.appendChild(tabela);
+
+    const paginacao = el('div', 'paginacao');
+    paginacao.id = 'paginacao-documentos';
+    cartaoLista.appendChild(paginacao);
+    painel.appendChild(cartaoLista);
+
+    const cartaoForm = el('div', 'cartao');
+    cartaoForm.appendChild(el('h2', null, 'Novo documento'));
+    cartaoForm.appendChild(el('p', 'nota', 'O arquivo digitalizado pode ser enviado junto com o cadastro.'));
+    const formulario = el('form');
+    const grade = el('div', 'grade');
+    const veiculoNovo = selecao(opcoesVeiculo(), '');
+    const tipoNovo = selecao(TIPOS_DOCUMENTO, 'crlv');
+    const numeroNovo = campo('text', '', { maxlength: '60' });
+    const emissaoNova = campo('date', '');
+    const validadeNova = campo('date', '');
+    grade.append(
+      rotulo('Veiculo', veiculoNovo),
+      rotulo('Tipo', tipoNovo),
+      rotulo('Numero / apolice', numeroNovo),
+      rotulo('Emissao', emissaoNova),
+      rotulo('Validade', validadeNova)
+    );
+    formulario.appendChild(grade);
+    const arquivosNovos = campo('file', '', { multiple: 'multiple', accept: 'image/*,application/pdf' });
+    formulario.appendChild(rotulo('Anexos', arquivosNovos));
+    const salvar = el('button', null, 'Salvar documento');
+    salvar.type = 'submit';
+    formulario.appendChild(salvar);
+    cartaoForm.appendChild(formulario);
+    painel.appendChild(cartaoForm);
+
+    const cartaoDetalhe = el('div', 'cartao');
+    cartaoDetalhe.id = 'documento-detalhe';
+    cartaoDetalhe.hidden = true;
+    const tituloDetalhe = el('h2', null, 'Anexos do documento ');
+    const idDetalhe = el('span', 'nota', '');
+    idDetalhe.id = 'documento-detalhe-id';
+    tituloDetalhe.appendChild(idDetalhe);
+    cartaoDetalhe.appendChild(tituloDetalhe);
+    cartaoDetalhe.appendChild(el('p', 'nota', 'Envie o arquivo digitalizado do documento selecionado.'));
+    const lista = el('ul');
+    lista.id = 'lista-anexos-documento';
+    cartaoDetalhe.appendChild(lista);
+    const arquivosDetalhe = campo('file', '', { id: 'documento-arquivos', multiple: 'multiple', accept: 'image/*,application/pdf' });
+    cartaoDetalhe.appendChild(rotulo('Arquivos', arquivosDetalhe));
+    const enviar = el('button', null, 'Enviar anexos');
+    enviar.type = 'button';
+    enviar.id = 'enviar-anexos-documento';
+    cartaoDetalhe.appendChild(enviar);
+    painel.appendChild(cartaoDetalhe);
+
+    botao.addEventListener('click', () => carregarDocumentos(1).catch((erro) => window.alert(erro.message)));
+    enviar.addEventListener('click', () => enviarAnexos());
+
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const valores = {
+        veiculo_id: veiculoNovo.value,
+        tipo: tipoNovo.value,
+        numero: numeroNovo.value.trim(),
+        emissao: emissaoNova.value,
+        validade: validadeNova.value,
+      };
+      const aviso = validarPeriodo(valores);
+      if (aviso) {
+        window.alert(aviso);
+        return;
+      }
+      try {
+        const criado = await requisitar('POST', '/documentos', corpoDocumento(valores));
+        const arquivos = Array.from(arquivosNovos.files || []);
+        if (arquivos.length) {
+          const corpo = new FormData();
+          arquivos.forEach((arquivo) => corpo.append('arquivos', arquivo));
+          await requisitar('POST', `/documentos/${criado.id}/anexos`, corpo);
+        }
+        formulario.reset();
+        tipoNovo.value = 'crlv';
+        await carregarDocumentos(1);
+        await abrirAnexos(criado);
+      } catch (erro) {
+        window.alert(erro.message);
+      }
+    });
+
+    return painel;
+  }
+
+  function montarAba() {
+    const barra = document.getElementById('abas');
+    const conteudo = document.getElementById('conteudo');
+    if (!barra || !conteudo || document.getElementById('aba-documentos')) return;
+    const botao = el('button', 'aba', 'Documentos');
+    botao.type = 'button';
+    botao.dataset.aba = 'documentos';
+    botao.hidden = true;
+    barra.appendChild(botao);
+    conteudo.appendChild(montarAbaDocumentos());
+    botao.addEventListener('click', () => {
+      ativarAba('documentos');
+      if (!estado.veiculos.todos.length) carregarVeiculosSelect();
+      carregarDocumentos(estado.documentos.pagina).catch((erro) => window.alert(erro.message));
+    });
+  }
+
+  function revelarAba() {
+    if (!estado.sessao || !PERFIS_DOCUMENTO.includes(estado.sessao.perfil)) return;
+    const botao = document.querySelector('[data-aba="documentos"]');
+    if (botao) botao.hidden = false;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    injetarEstilo();
+    montarAba();
+    const alvo = document.getElementById('usuario');
+    if (!alvo) return;
+    const aplicar = () => {
+      if (alvo.hidden) return;
+      revelarAba();
+    };
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(aplicar).observe(alvo, { attributes: true, attributeFilter: ['hidden'] });
+    }
+    aplicar();
+  });
+})();

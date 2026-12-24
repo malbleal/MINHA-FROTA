@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from app.core.errors import Conflito, NaoEncontrado, RegraNegada
+from app.core.errors import NaoEncontrado, RegraNegada
 from app.core.security import gerar_codigo_acesso
 from app.models.enums import PerfilUsuario
 from app.models.unidade import Unidade
@@ -11,7 +11,16 @@ from app.models.usuario import Usuario
 from app.repositories.usuario import UsuarioRepositorio
 from app.schemas.usuario import UsuarioAtualizar, UsuarioCriar
 
+DIGITOS_CODIGO = 8
 TENTATIVAS_CODIGO = 50
+
+
+def codigo_do_usuario(usuario_id: int) -> str:
+    """Codigo de acesso no formato ano vigente (4) mais sufixo aleatorio (4).
+
+    O identificador do usuario nao participa da formacao do codigo.
+    """
+    return gerar_codigo_acesso()
 
 
 class UsuarioServico:
@@ -33,6 +42,7 @@ class UsuarioServico:
         valores["codigo_acesso"] = self._gerar_codigo_unico()
         valores["criado_por_id"] = criador.id
         usuario = self.usuarios.criar(valores)
+        usuario.codigo_acesso = codigo_do_usuario(usuario.id)
         self.db.commit()
         return usuario
 
@@ -108,7 +118,7 @@ class UsuarioServico:
             codigo = gerar_codigo_acesso()
             if not self.usuarios.existe_codigo(codigo):
                 return codigo
-        raise Conflito("Nao foi possivel gerar um codigo de acesso unico.")
+        raise NaoEncontrado("Nao foi possivel gerar um codigo temporario.")
 
     def _validar_unidade(self, unidade_id: int | None) -> None:
         if unidade_id is None:
