@@ -1159,6 +1159,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
 /* === Cadastros: usuarios e motoristas === */
 (function () {
   const PERFIS_CADASTRO = ['administrador', 'gestor'];
+  const PERFIS_USUARIOS = ['administrador'];
   const PERFIS = [
     { valor: 'administrador', texto: 'Administrador' },
     { valor: 'gestor', texto: 'Gestor' },
@@ -1219,6 +1220,10 @@ document.addEventListener('DOMContentLoaded', iniciar);
 
   function podeCadastrar() {
     return !!estado.sessao && PERFIS_CADASTRO.includes(estado.sessao.perfil);
+  }
+
+  function podeGerenciarUsuarios() {
+    return !!estado.sessao && PERFIS_USUARIOS.includes(estado.sessao.perfil);
   }
 
   function injetarEstilos() {
@@ -1765,11 +1770,19 @@ document.addEventListener('DOMContentLoaded', iniciar);
   }
 
   function revelarAbas() {
-    if (!podeCadastrar()) return;
-    ['usuarios', 'motoristas'].forEach((nome) => {
-      const aba = document.querySelector(`[data-aba="${nome}"]`);
-      if (aba) aba.hidden = false;
-    });
+    if (podeGerenciarUsuarios()) {
+      const abaUsuarios = document.querySelector('[data-aba="usuarios"]');
+      if (abaUsuarios) abaUsuarios.hidden = false;
+    } else {
+      const abaUsuarios = document.querySelector('[data-aba="usuarios"]');
+      if (abaUsuarios) abaUsuarios.remove();
+      const secaoUsuarios = document.getElementById('aba-usuarios');
+      if (secaoUsuarios) secaoUsuarios.remove();
+    }
+    if (podeCadastrar()) {
+      const abaMotoristas = document.querySelector('[data-aba="motoristas"]');
+      if (abaMotoristas) abaMotoristas.hidden = false;
+    }
   }
 
   document.addEventListener('DOMContentLoaded', () => {

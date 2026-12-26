@@ -23,7 +23,7 @@ const PODE = {
 const estado = {
   sessao: null,
   codigo: '',
-  aba: 'veiculos',
+  aba: 'painel',
   veiculos: { itens: [], todos: [], pagina: 1, tamanho: 20, total: 0 },
   movimentacoes: { itens: [], pagina: 1, tamanho: 20, total: 0 },
   abastecimentos: { itens: [], pagina: 1, tamanho: 20, total: 0 },
@@ -837,6 +837,10 @@ function ativarAba(nome) {
   $$('.aba').forEach((botao) => botao.classList.toggle('ativa', botao.dataset.aba === nome));
   $$('.painel').forEach((painel) => painel.classList.toggle('ativo', painel.id === `aba-${nome}`));
   const carregadores = {
+    painel: () => {
+      if (typeof carregarPainel === 'function') carregarPainel();
+      return Promise.resolve();
+    },
     veiculos: () => carregarVeiculos(estado.veiculos.pagina),
     movimentacoes: () => carregarMovimentacoes(estado.movimentacoes.pagina),
     vistorias: () => Promise.resolve(),
@@ -866,10 +870,6 @@ function ligarEventos() {
     window.location.replace('/login.html');
   });
 
-  $('#limpar-registros').addEventListener('click', () => {
-    estado.registros = [];
-    renderRegistros();
-  });
 
   $('#filtrar-veiculos').addEventListener('click', () => carregarVeiculos(1).catch((erro) => window.alert(erro.message)));
   $('#filtrar-movimentacoes').addEventListener('click', () => carregarMovimentacoes(1).catch((erro) => window.alert(erro.message)));
@@ -1151,7 +1151,7 @@ async function iniciar() {
   const campoData = $('#form-abastecimento [name="abastecido_em"]');
   if (campoData) campoData.value = agora.toISOString().slice(0, 16);
   await carregarVeiculosSelect();
-  await carregarVeiculos(1);
+  ativarAba('painel');
 }
 
 document.addEventListener('DOMContentLoaded', iniciar);
@@ -1169,7 +1169,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
 
   estado.usuarios = { itens: [], pagina: 1, tamanho: 20, total: 0 };
   estado.motoristas = { itens: [], pagina: 1, tamanho: 20, total: 0 };
-  estado.unidades = [];
   estado.usuariosMotorista = [];
 
   function elemento(tag, classe, conteudo) {
@@ -1309,41 +1308,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
     });
   }
 
-  function opcoesUnidade() {
-    return [{ valor: '', texto: 'nao definida' }].concat(
-      estado.unidades.map((unidade) => ({ valor: String(unidade.id), texto: unidade.nome }))
-    );
-  }
 
-  function nomeUnidade(unidadeId) {
-    if (!unidadeId) return '-';
-    const unidade = estado.unidades.find((item) => item.id === unidadeId);
-    return unidade ? unidade.nome : String(unidadeId);
-  }
-
-  function preencherSelectUnidades() {
-    ['unidade-novo-usuario'].forEach((id) => {
-      const select = document.getElementById(id);
-      if (!select) return;
-      const atual = select.value;
-      select.innerHTML = '';
-      opcoesUnidade().forEach((opcao) => {
-        const item = elemento('option', null, opcao.texto);
-        item.value = opcao.valor;
-        select.appendChild(item);
-      });
-      select.value = atual;
-    });
-  }
-
-  async function carregarUnidades() {
-    try {
-      estado.unidades = await requisitar('GET', '/unidades');
-    } catch (erro) {
-      estado.unidades = [];
-    }
-    preencherSelectUnidades();
-  }
 
   async function carregarUsuariosMotorista() {
     try {
@@ -1815,7 +1780,6 @@ document.addEventListener('DOMContentLoaded', iniciar);
     const aplicar = () => {
       if (alvo.hidden) return;
       revelarAbas();
-      carregarUnidades();
     };
     if (typeof MutationObserver !== 'undefined') {
       new MutationObserver(aplicar).observe(alvo, { attributes: true, attributeFilter: ['hidden'] });
