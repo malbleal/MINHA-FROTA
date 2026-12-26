@@ -15,10 +15,9 @@ from app.schemas.base import SchemaEntrada, SchemaSaida
 
 
 class MovimentacaoSolicitar(SchemaEntrada):
-    """Pedido de veiculo. Sem destino, motivo ou previsao de retorno."""
+    """Pedido de veiculo. O motorista vem da sessao, nunca do corpo."""
 
     veiculo_id: int
-    motorista_id: int | None = None
 
 
 class MovimentacaoLiberar(SchemaEntrada):

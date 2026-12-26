@@ -33,11 +33,11 @@ def registrar_abastecimento(
     motorista: Lancador,
     litros: Annotated[Decimal, Form(gt=0)],
     valor_total: Annotated[Decimal, Form(gt=0)],
-    posto: Annotated[str, Form(min_length=1, max_length=120)],
     hodometro: Annotated[int, Form(ge=0)],
     abastecido_em: Annotated[datetime, Form()],
     arquivos: Arquivos = None,
     valor_litro: Annotated[Decimal | None, Form(gt=0)] = None,
+    posto: Annotated[str | None, Form(max_length=120)] = None,
 ) -> AbastecimentoSaida:
     """Lanca o abastecimento na movimentacao em uso, com a foto do comprovante."""
     dados = AbastecimentoCriar(
