@@ -1,0 +1,32 @@
+/* Painel: grade fixa de 4 colunas e botao BI do cabecalho. */
+
+#painel-cartoes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 1024px) {
+  #painel-cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+  #painel-cartoes { grid-template-columns: 1fr; }
+}
+
+#botao-bi {
+  padding: 0.5rem 1.1rem;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+#botao-bi:hover {
+  background: #1d4ed8;
+}
+
+#botao-bi[hidden] {
+  display: none !important;
+}

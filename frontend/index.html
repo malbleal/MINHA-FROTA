@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Minha Frota</title>
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./painel.css" />
 </head>
 <body>
   <header class="topo">
@@ -15,12 +16,14 @@
     <div class="usuario" id="usuario" hidden>
       <span id="usuario-nome" class="usuario-nome"></span>
       <span id="usuario-perfil" class="selo"></span>
+      <a id="botao-bi" class="botao-bi" href="./bi.html" hidden>BI</a>
       <button id="sair" type="button" class="secundario">Sair</button>
     </div>
   </header>
 
   <nav class="abas" id="abas" hidden>
-    <button type="button" class="aba ativa" data-aba="veiculos">Veiculos</button>
+    <button type="button" class="aba ativa" data-aba="painel">Painel</button>
+    <button type="button" class="aba" data-aba="veiculos">Veiculos</button>
     <button type="button" class="aba" data-aba="movimentacoes">Movimentacoes</button>
     <button type="button" class="aba" data-aba="vistorias">Vistorias</button>
     <button type="button" class="aba" data-aba="abastecimentos">Abastecimentos</button>
@@ -29,18 +32,20 @@
   </nav>
 
   <main id="conteudo" hidden>
-    <section class="indicadores" id="painel-indicadores" aria-labelledby="painel-titulo">
-      <div class="indicadores-topo">
-        <h2 id="painel-titulo">Painel</h2>
-        <button id="painel-atualizar" type="button" class="secundario">Atualizar</button>
+    <section class="painel ativo" id="aba-painel">
+      <div class="indicadores" id="painel-indicadores" aria-labelledby="painel-titulo">
+        <div class="indicadores-topo">
+          <h2 id="painel-titulo">Painel</h2>
+          <button id="painel-atualizar" type="button" class="secundario">Atualizar</button>
+        </div>
+        <p class="nota" id="painel-estado">Carregando indicadores...</p>
+        <div class="indicadores-cartoes" id="painel-cartoes"></div>
+        <div class="indicadores-totais" id="painel-totais"></div>
+        <div class="indicadores-alertas" id="painel-alertas"></div>
       </div>
-      <p class="nota" id="painel-estado">Carregando indicadores...</p>
-      <div class="indicadores-cartoes" id="painel-cartoes"></div>
-      <div class="indicadores-totais" id="painel-totais"></div>
-      <div class="indicadores-alertas" id="painel-alertas"></div>
     </section>
 
-    <section class="painel ativo" id="aba-veiculos">
+    <section class="painel" id="aba-veiculos">
       <div class="cartao">
         <h2>Veiculos</h2>
         <div class="grade">
@@ -372,18 +377,14 @@
         <ul id="lista-anexos-manutencao" class="registros"></ul>
       </div>
     </section>
-
-    <section class="cartao">
-      <h2>Registros</h2>
-      <p class="nota">Cada requisicao mostra metodo, caminho, codigo HTTP e corpo devolvido.</p>
-      <button id="limpar-registros" type="button" class="secundario">Limpar</button>
-      <ul id="registros" class="registros"></ul>
-    </section>
   </main>
+
+  <!-- guarda: evita erro se o app.js local ainda procurar o botao removido dos Registros -->
+  <span id="limpar-registros" hidden></span>
 
   <p id="carregando" class="carregando">Validando sessao...</p>
   <noscript>Ative o JavaScript para usar a tela.</noscript>
-  <script src="./app.js"></script>
   <script src="./painel.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

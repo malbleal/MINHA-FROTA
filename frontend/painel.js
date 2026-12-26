@@ -1,13 +1,17 @@
 /* Painel de indicadores do Minha Frota.
-   Le o codigo de acesso da sessao e monta os cartoes de totais. */
+   Carrega sozinho sempre que a aba do painel fica visivel e mostra o
+   botao BI apenas para os perfis administrador e gestor. */
 
 const PAINEL_API = '/api/v1/painel';
-const PAINEL_CHAVE_CODIGO = 'codigoAcesso';
+const PAINEL_CHAVE_CODIGO = 'mf.codigo';
+const PAINEL_PERFIS_BI = ['administrador', 'gestor'];
 
 const PAINEL_MOEDA = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 });
+
+let painelUltimaTentativa = 0;
 
 function painelCodigo() {
   const direto = sessionStorage.getItem(PAINEL_CHAVE_CODIGO);
@@ -71,6 +75,7 @@ function painelRender(dados) {
 }
 
 async function carregarPainel() {
+  painelUltimaTentativa = Date.now();
   const estado = document.getElementById('painel-estado');
   const codigo = painelCodigo();
   if (!codigo) {
@@ -92,8 +97,50 @@ async function carregarPainel() {
   }
 }
 
+function painelVisivel() {
+  const conteudo = document.getElementById('conteudo');
+  const secao = document.getElementById('aba-painel');
+  if (!secao || secao.hidden) return false;
+  if (conteudo && conteudo.hidden) return false;
+  return true;
+}
+
+function painelTentarCarregar() {
+  if (!painelVisivel()) return;
+  if (Date.now() - painelUltimaTentativa < 1000) return;
+  carregarPainel();
+}
+
+function painelAtualizarBotaoBi() {
+  const botao = document.getElementById('botao-bi');
+  if (!botao) return;
+  const selo = document.getElementById('usuario-perfil');
+  const perfil = (selo ? selo.textContent : '').trim().toLowerCase();
+  botao.hidden = !PAINEL_PERFIS_BI.includes(perfil);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const botao = document.getElementById('painel-atualizar');
   if (botao) botao.addEventListener('click', carregarPainel);
-  if (document.getElementById('painel')) carregarPainel();
+
+  painelAtualizarBotaoBi();
+  painelTentarCarregar();
+
+  if (typeof MutationObserver === 'undefined') {
+    window.setTimeout(painelTentarCarregar, 1200);
+    return;
+  }
+
+  const observador = new MutationObserver(() => {
+    painelAtualizarBotaoBi();
+    painelTentarCarregar();
+  });
+
+  ['conteudo', 'aba-painel', 'usuario'].forEach((id) => {
+    const alvo = document.getElementById(id);
+    if (alvo) observador.observe(alvo, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+  });
+
+  const selo = document.getElementById('usuario-perfil');
+  if (selo) observador.observe(selo, { childList: true, characterData: true, subtree: true });
 });
