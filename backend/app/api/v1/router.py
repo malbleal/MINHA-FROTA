@@ -5,11 +5,13 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     abastecimento,
+    bi,
     documento,
     manutencao,
     motorista,
     movimentacao,
     ocorrencia,
+    painel,
     sessao,
     unidade,
     usuario,
@@ -19,6 +21,8 @@ from app.api.v1 import (
 
 api_router = APIRouter()
 api_router.include_router(sessao.router)
+api_router.include_router(painel.router)
+api_router.include_router(bi.router)
 api_router.include_router(veiculo.router)
 api_router.include_router(movimentacao.router)
 api_router.include_router(vistoria.router)

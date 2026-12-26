@@ -43,3 +43,44 @@ class PainelSaida(SchemaSaida):
     alertas_cnh: list[MotoristaSaida]
     alertas_documentos: list[DocumentoSaida]
     movimentacoes_recentes: list[MovimentacaoSaida]
+
+
+class TotaisVeiculo(SchemaSaida):
+    disponivel: int = Field(ge=0)
+    reservado: int = Field(ge=0)
+    em_uso: int = Field(ge=0)
+    manutencao: int = Field(ge=0)
+    inativo: int = Field(ge=0)
+    total: int = Field(ge=0)
+
+
+class TotaisMovimentacao(SchemaSaida):
+    reservada: int = Field(ge=0)
+    em_uso: int = Field(ge=0)
+    encerrada: int = Field(ge=0)
+    cancelada: int = Field(ge=0)
+    total: int = Field(ge=0)
+
+
+class TotaisOrdem(SchemaSaida):
+    aberta: int = Field(ge=0)
+    em_andamento: int = Field(ge=0)
+    concluida: int = Field(ge=0)
+    cancelada: int = Field(ge=0)
+    total: int = Field(ge=0)
+
+
+class TotaisOcorrencia(SchemaSaida):
+    aberta: int = Field(ge=0)
+    em_analise: int = Field(ge=0)
+    resolvida: int = Field(ge=0)
+    cancelada: int = Field(ge=0)
+    total: int = Field(ge=0)
+
+
+class PainelTotais(SchemaSaida):
+    atualizado_em: datetime
+    veiculos: TotaisVeiculo
+    movimentacoes: TotaisMovimentacao
+    ordens_manutencao: TotaisOrdem
+    ocorrencias: TotaisOcorrencia

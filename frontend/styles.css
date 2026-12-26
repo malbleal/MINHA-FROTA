@@ -433,3 +433,163 @@ td.acoes button { padding: 0.25rem 0.5rem; font-size: 0.78rem; min-height: 30px;
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
 }
+
+.painel {
+  margin-bottom: 24px;
+}
+
+.painel-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.painel-estado {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+.painel-botao {
+  padding: 6px 14px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.painel-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.painel-cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+}
+
+.painel-rotulo {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+.painel-valor {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.painel-detalhe {
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.painel-alertas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.painel-bloco h3 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+}
+
+.painel-bloco ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+}
+
+.indicadores {
+  margin-bottom: 24px;
+}
+
+.indicadores-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.indicadores-topo h2 {
+  margin: 0;
+}
+
+.indicadores-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.indicadores-cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+}
+
+.indicadores-rotulo {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+.indicadores-valor {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.indicadores-detalhe {
+  font-size: 0.72rem;
+  opacity: 0.6;
+}
+
+.indicadores-totais,
+.indicadores-alertas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.indicadores-bloco h3 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+}
+
+.indicadores-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.indicadores-lista li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.indicadores-texto {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+}

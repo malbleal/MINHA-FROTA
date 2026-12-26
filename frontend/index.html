@@ -29,6 +29,17 @@
   </nav>
 
   <main id="conteudo" hidden>
+    <section class="indicadores" id="painel-indicadores" aria-labelledby="painel-titulo">
+      <div class="indicadores-topo">
+        <h2 id="painel-titulo">Painel</h2>
+        <button id="painel-atualizar" type="button" class="secundario">Atualizar</button>
+      </div>
+      <p class="nota" id="painel-estado">Carregando indicadores...</p>
+      <div class="indicadores-cartoes" id="painel-cartoes"></div>
+      <div class="indicadores-totais" id="painel-totais"></div>
+      <div class="indicadores-alertas" id="painel-alertas"></div>
+    </section>
+
     <section class="painel ativo" id="aba-veiculos">
       <div class="cartao">
         <h2>Veiculos</h2>
@@ -373,5 +384,6 @@
   <p id="carregando" class="carregando">Validando sessao...</p>
   <noscript>Ative o JavaScript para usar a tela.</noscript>
   <script src="./app.js"></script>
+  <script src="./painel.js"></script>
 </body>
 </html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Minha Frota - BI</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./bi.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <h1>Minha Frota</h1>
+      <p class="subtitulo">BI &middot; indicadores operacionais</p>
+    </div>
+    <div class="usuario" id="usuario" hidden>
+      <span id="usuario-nome" class="usuario-nome"></span>
+      <span id="usuario-perfil" class="selo"></span>
+      <a class="secundario" href="./index.html">Voltar ao painel</a>
+      <button id="sair" type="button" class="secundario">Sair</button>
+    </div>
+  </header>
+
+  <main id="conteudo" hidden>
+    <section class="cartao bi-filtros">
+      <h2>Periodo</h2>
+      <div class="grade">
+        <label>Inicio <input id="filtro-inicio" type="date" /></label>
+        <label>Fim <input id="filtro-fim" type="date" /></label>
+      </div>
+      <div class="bi-atalhos">
+        <button type="button" class="secundario" data-dias="7">7 dias</button>
+        <button type="button" class="secundario" data-dias="30">30 dias</button>
+        <button type="button" class="secundario" data-dias="90">90 dias</button>
+        <button type="button" class="secundario" data-mes="1">Mes atual</button>
+      </div>
+      <div class="bi-acoes">
+        <button id="aplicar" type="button">Aplicar</button>
+        <button id="exportar" type="button" class="secundario">Exportar CSV</button>
+        <button id="imprimir" type="button" class="secundario">Imprimir</button>
+      </div>
+      <p class="nota" id="bi-estado">Carregando...</p>
+    </section>
+
+    <section class="bi-kpis" id="bi-kpis"></section>
+
+    <section class="bi-grade">
+      <div class="cartao bi-bloco">
+        <h2>Movimentacoes por dia</h2>
+        <div class="bi-grafico" id="grafico-movimentacoes"></div>
+      </div>
+      <div class="cartao bi-bloco">
+        <h2>Custo por dia</h2>
+        <div class="bi-grafico" id="grafico-custo"></div>
+      </div>
+      <div class="cartao bi-bloco">
+        <h2>Ocorrencias por tipo</h2>
+        <div class="bi-grafico" id="grafico-ocorrencias"></div>
+      </div>
+      <div class="cartao bi-bloco">
+        <h2>Ordens por status</h2>
+        <div class="bi-grafico" id="grafico-ordens"></div>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <h2>Consumo por veiculo</h2>
+      <p class="nota">Km rodados vem das movimentacoes encerradas no periodo.</p>
+      <table class="tabela">
+        <thead>
+          <tr><th>Veiculo</th><th>Placa</th><th>Modelo</th><th>Abastecimentos</th><th>Litros</th><th>Valor</th><th>Km</th><th>Km/l</th><th>Custo/km</th></tr>
+        </thead>
+        <tbody id="corpo-consumo"></tbody>
+      </table>
+    </section>
+
+    <section class="cartao">
+      <h2>Custo por veiculo</h2>
+      <table class="tabela">
+        <thead>
+          <tr><th>Veiculo</th><th>Placa</th><th>Modelo</th><th>Abastecimento</th><th>Manutencao</th><th>Total</th></tr>
+        </thead>
+        <tbody id="corpo-custo"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <p id="carregando" class="carregando">Validando sessao...</p>
+  <script src="./bi.js"></script>
+</body>
+</html>

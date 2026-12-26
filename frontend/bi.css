@@ -1,0 +1,143 @@
+.bi-filtros {
+  margin-bottom: 16px;
+}
+
+.bi-atalhos,
+.bi-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.bi-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.bi-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+}
+
+.bi-kpi-rotulo {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+.bi-kpi-valor {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.bi-kpi-detalhe {
+  font-size: 0.72rem;
+  opacity: 0.6;
+}
+
+.bi-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.bi-bloco h2 {
+  margin-top: 0;
+}
+
+.bi-grafico {
+  width: 100%;
+}
+
+.bi-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.bi-grade-linha {
+  stroke: rgba(128, 128, 128, 0.28);
+  stroke-width: 1;
+}
+
+.bi-eixo {
+  fill: currentColor;
+  opacity: 0.65;
+  font-size: 11px;
+}
+
+.bi-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+.bi-legenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bi-legenda-cor {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.bi-barras {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bi-barra-linha {
+  display: grid;
+  grid-template-columns: 110px 1fr 56px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.bi-barra-trilho {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(128, 128, 128, 0.22);
+  overflow: hidden;
+}
+
+.bi-barra-preenchida {
+  height: 100%;
+  border-radius: 5px;
+}
+
+.bi-barra-valor {
+  text-align: right;
+  opacity: 0.85;
+}
+
+@media print {
+  .topo .usuario,
+  .bi-filtros .bi-atalhos,
+  .bi-filtros .bi-acoes,
+  #carregando {
+    display: none !important;
+  }
+
+  .cartao,
+  .bi-kpi {
+    break-inside: avoid;
+  }
+}
