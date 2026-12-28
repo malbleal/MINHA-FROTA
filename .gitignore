@@ -39,3 +39,5 @@ desktop.ini
 
 # Armazenamento de uploads (arquivos enviados pela API)
 backend/armazenamento/
+# Backups locais
+*.bak
