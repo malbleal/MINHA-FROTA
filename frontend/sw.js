@@ -1,5 +1,5 @@
 /* Minha Frota - service worker: base do PWA e das notificacoes. */
-const CACHE = 'mf-v1';
+const CACHE = 'mf-v2';
 const ARQUIVOS = [
   './',
   './index.html',

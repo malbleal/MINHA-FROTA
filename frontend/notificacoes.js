@@ -14,6 +14,7 @@
   const INTERVALO_VISIVEL_MS = 20000;
   const INTERVALO_OCULTO_MS = 60000;
   const PERFIS_EQUIPE = ['administrador', 'gestor', 'portaria'];
+  const LIMITE_HISTORICO = 50;
 
   let codigo = '';
   let sessao = null;
@@ -26,6 +27,8 @@
   let piscaTimer = null;
   let tituloOriginal = null;
   let tituloAlternado = false;
+  let historico = [];
+  let painel = null;
 
   function textoPlaca(veiculoId) {
     return placas[veiculoId] || `veiculo ${veiculoId}`;
@@ -52,7 +55,7 @@
     botao.id = 'mf-sino';
     botao.className = 'secundario';
     botao.textContent = '🔔';
-    botao.title = 'Notificacoes: clique para ativar o som e os avisos.';
+    botao.title = 'Notificacoes: clique para ver o painel.';
     botao.addEventListener('click', aoClicarSino);
     const sair = document.getElementById('sair');
     if (sair && sair.parentNode === area) area.insertBefore(botao, sair);
@@ -65,21 +68,136 @@
     botao.textContent = naoVistas > 0 ? `🔔 ${naoVistas}` : '🔔';
   }
 
-  async function aoClicarSino() {
+  async function aoClicarSino(evento) {
+    evento.stopPropagation();
     desbloquearSom();
-    tocarSom();
+    naoVistas = 0;
+    atualizarSino();
+    if (painel && !painel.hidden) {
+      fecharPainel();
+      return;
+    }
+    abrirPainel();
+    pedirPermissao();
+  }
+
+  async function pedirPermissao() {
     if (!('Notification' in window)) return;
     if (Notification.permission === 'default') {
       const resultado = await Notification.requestPermission();
       if (resultado === 'granted') {
-        mostrarNotificacao('Minha Frota', 'Notificacoes ativadas neste dispositivo.', 'mf-teste');
+        registrarLocal('Notificacoes ativadas', 'Voce sera avisado quando chegar algo para o seu perfil.');
+      } else if (resultado === 'denied') {
+        registrarLocal('Notificacoes bloqueadas', 'Libere a permissao do site nas configuracoes do navegador.');
       }
-    } else if (Notification.permission === 'granted') {
-      mostrarNotificacao('Minha Frota', 'Notificacoes ativas. Voce sera avisado das novidades do seu perfil.', 'mf-teste');
-    } else {
-      const botao = document.getElementById('mf-sino');
-      if (botao) botao.title = 'Notificacoes bloqueadas. Libere nas configuracoes do navegador para este site.';
+    } else if (Notification.permission === 'denied') {
+      registrarLocal('Notificacoes bloqueadas', 'Libere a permissao do site nas configuracoes do navegador.');
     }
+  }
+
+  function montarPainel() {
+    if (painel) return painel;
+    painel = document.createElement('div');
+    painel.id = 'mf-notif-painel';
+    painel.hidden = true;
+    document.body.appendChild(painel);
+    injetarEstilosPainel();
+    return painel;
+  }
+
+  function injetarEstilosPainel() {
+    if (document.getElementById('mf-notif-estilos')) return;
+    const estilo = document.createElement('style');
+    estilo.id = 'mf-notif-estilos';
+    estilo.textContent = [
+      '#mf-notif-painel{position:fixed;z-index:9998;width:min(92vw,380px);max-height:min(70vh,520px);',
+      'overflow:auto;background:#10161d;color:#e8edf2;border:1px solid rgba(255,255,255,0.14);',
+      'border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,0.45);padding:10px;',
+      'font:14px/1.45 system-ui,-apple-system,sans-serif}',
+      '#mf-notif-painel .mf-notif-topo{display:flex;align-items:center;justify-content:space-between;',
+      'gap:8px;padding:2px 2px 8px;border-bottom:1px solid rgba(255,255,255,0.12)}',
+      '#mf-notif-painel .mf-notif-fechar{background:none;border:none;color:#9fb0c0;font-size:16px;cursor:pointer;padding:2px 6px}',
+      '#mf-notif-painel .mf-notif-vazio{margin:10px 2px;color:#9fb0c0}',
+      '#mf-notif-painel .mf-notif-item{padding:8px 2px;border-bottom:1px solid rgba(255,255,255,0.08)}',
+      '#mf-notif-painel .mf-notif-item:last-child{border-bottom:none}',
+      '#mf-notif-painel .mf-notif-item-titulo{font-weight:600;margin:0 0 2px}',
+      '#mf-notif-painel .mf-notif-item-corpo{margin:0 0 2px;color:#c9d4de}',
+      '#mf-notif-painel .mf-notif-item-quando{margin:0;font-size:12px;color:#8b9bab}',
+    ].join('');
+    document.head.appendChild(estilo);
+  }
+
+  function registrarLocal(titulo, corpo) {
+    historico.unshift({ titulo, corpo, quando: new Date().toISOString() });
+    historico = historico.slice(0, LIMITE_HISTORICO);
+    if (painel && !painel.hidden) renderPainel();
+  }
+
+  function renderPainel() {
+    const caixa = montarPainel();
+    caixa.innerHTML = '';
+    const topo = document.createElement('div');
+    topo.className = 'mf-notif-topo';
+    const titulo = document.createElement('strong');
+    titulo.textContent = 'Notificacoes';
+    const fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.className = 'mf-notif-fechar';
+    fechar.textContent = 'x';
+    fechar.setAttribute('aria-label', 'Fechar notificacoes');
+    fechar.addEventListener('click', fecharPainel);
+    topo.append(titulo, fechar);
+    caixa.appendChild(topo);
+    if (!historico.length) {
+      const vazio = document.createElement('p');
+      vazio.className = 'mf-notif-vazio';
+      vazio.textContent = 'Nenhuma notificacao ate agora.';
+      caixa.appendChild(vazio);
+      return;
+    }
+    historico.forEach((item) => {
+      const cartao = document.createElement('div');
+      cartao.className = 'mf-notif-item';
+      const rotulo = document.createElement('p');
+      rotulo.className = 'mf-notif-item-titulo';
+      rotulo.textContent = item.titulo;
+      const descricao = document.createElement('p');
+      descricao.className = 'mf-notif-item-corpo';
+      descricao.textContent = item.corpo;
+      const quando = new Date(item.quando);
+      const momento = document.createElement('p');
+      momento.className = 'mf-notif-item-quando';
+      momento.textContent = Number.isNaN(quando.getTime())
+        ? '-'
+        : quando.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+      cartao.append(rotulo, descricao, momento);
+      caixa.appendChild(cartao);
+    });
+  }
+
+  function abrirPainel() {
+    const caixa = montarPainel();
+    renderPainel();
+    const botao = document.getElementById('mf-sino');
+    if (botao) {
+      const area = botao.getBoundingClientRect();
+      caixa.style.top = `${Math.max(8, Math.min(window.innerHeight - 90, area.bottom + 8))}px`;
+      caixa.style.right = `${Math.max(8, window.innerWidth - area.right)}px`;
+    }
+    caixa.hidden = false;
+    document.addEventListener('click', aoClicarFora, true);
+  }
+
+  function fecharPainel() {
+    if (painel) painel.hidden = true;
+    document.removeEventListener('click', aoClicarFora, true);
+  }
+
+  function aoClicarFora(evento) {
+    if (!painel || painel.hidden) return;
+    const botao = document.getElementById('mf-sino');
+    if (painel.contains(evento.target) || (botao && botao.contains(evento.target))) return;
+    fecharPainel();
   }
 
   function desbloquearSom() {
@@ -220,6 +338,7 @@
   }
 
   function avisar(titulo, corpo, tag) {
+    registrarLocal(titulo, corpo);
     naoVistas += 1;
     atualizarSino();
     tocarSom();
@@ -279,8 +398,6 @@
   function aoVisibilidade() {
     if (document.hidden) return;
     pararPiscar();
-    naoVistas = 0;
-    atualizarSino();
     rodada();
   }
 
