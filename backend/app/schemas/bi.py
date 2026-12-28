@@ -1,8 +1,6 @@
 """Contratos do BI gerencial.
 
-Arquivo separado de app/schemas/relatorio.py de proposito: aquele modulo
-descreve o relatorio de custo e uso (RelatorioValores/RelatorioVeiculo) e
-nao deve ser sobrescrito. Aqui ficam apenas os contratos do painel de BI.
+Aqui ficam os contratos do painel: resumo do periodo, serie diaria, consumo e custo por veiculo.
 """
 
 from __future__ import annotations
