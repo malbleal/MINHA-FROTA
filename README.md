@@ -63,50 +63,7 @@ O acesso é feito por código de 8 dígitos, enviado no cabeçalho `X-Codigo-Ace
       login.html          acesso por código
       bi.html             BI gerencial
 
-## Como executar
 
-1. Requisitos: Python 3.12 ou superior e acesso a um PostgreSQL (Neon).
-
-2. Clone o repositório e prepare o ambiente:
-
-       git clone https://github.com/malbleal/MINHA-FROTA.git
-       cd C:\MINHA-FROTA\backend
-       python -m venv .venv
-       .\.venv\Scripts\Activate.ps1
-       pip install -r requirements.txt
-
-3. Crie o arquivo `backend\.env` com a URL do banco e a chave secreta do projeto:
-
-       DATABASE_URL=postgresql+psycopg://usuario:senha@host/banco
-       SECRET_KEY=escolha-uma-chave-secreta
-
-   Opcionais: ENVIRONMENT, UPLOAD_DIR, UPLOAD_MAX_BYTES (padrão 5 MB) e UPLOAD_MAX_ARQUIVOS (padrão 10).
-
-4. Aplique as migrations do banco:
-
-       alembic upgrade head
-
-5. Em um banco novo, crie o primeiro administrador (a tabela de usuários não tem seed; o código gerado começa com o ano vigente):
-
-       python -c "from app.db.session import SessionLocal; from app.models.usuario import Usuario; from app.models.enums import PerfilUsuario; from app.core.security import gerar_codigo_acesso; db = SessionLocal(); u = Usuario(nome='Administrador', perfil=PerfilUsuario.ADMINISTRADOR, codigo_acesso=gerar_codigo_acesso(), ativo=True); db.add(u); db.commit(); print('id:', u.id, '- codigo:', u.codigo_acesso)"
-
-6. Inicie o servidor e acesse http://127.0.0.1:8000 (o painel é a página inicial):
-
-       python -m uvicorn app.main:app --reload --port 8000
-
-7. Para testar pelo celular na mesma rede, inicie com --host 0.0.0.0 e acesse pelo IP da máquina.
-
-## Verificação
-
-Scripts com pytest e TestClient, executados de `backend\`:
-
-    python validar_cadastros.py      cadastros, perfis e permissoes
-    python validar_lote_unidade.py   remocao da unidade
-    python validar_bi.py             BI
-    python validar_painel.py         painel
-    python validar_documentos.py     documentos e anexos
-    python verificar_migration.py    revisao do banco
-    python codigos_acesso.py         lista e valida os codigos de acesso
 
 O utilitário `codigos_acesso.py` também sorteia novos códigos (`--sortear`) e grava um código específico (`--definir ID CODIGO`).
 
