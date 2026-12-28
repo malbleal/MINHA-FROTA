@@ -27,13 +27,25 @@ class MotoristaServico:
         return motorista
 
     def criar(self, dados: MotoristaCriar) -> Motorista:
+        motorista = self._registrar(dados)
+        self.db.commit()
+        return motorista
+
+    def criar_vinculado(self, dados: MotoristaCriar, usuario_id: int) -> Motorista:
+        """Cria o motorista ja vinculado ao usuario novo, sem commit proprio.
+
+        Usado pelo cadastro de usuario: o commit fica a cargo do chamador, para
+        usuario e motorista entrarem na mesma transacao.
+        """
+        vinculo = dados.model_copy(update={"usuario_id": usuario_id})
+        return self._registrar(vinculo)
+
+    def _registrar(self, dados: MotoristaCriar) -> Motorista:
         valores = dados.model_dump()
         self._validar_usuario(valores.get("usuario_id"))
         if self.motoristas.existe_cpf(valores["cpf"]):
             raise Conflito(f"CPF ja cadastrado: {valores['cpf']}.")
-        motorista = self.motoristas.criar(valores)
-        self.db.commit()
-        return motorista
+        return self.motoristas.criar(valores)
 
     def atualizar(self, motorista_id: int, dados: MotoristaAtualizar) -> Motorista:
         motorista = self.obter(motorista_id)

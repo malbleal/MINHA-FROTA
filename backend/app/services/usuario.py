@@ -1,4 +1,5 @@
 """Regras de negocio do cadastro de usuario."""
+
 from __future__ import annotations
 
 from sqlalchemy.orm import Session
@@ -7,7 +8,9 @@ from app.core.errors import NaoEncontrado, RegraNegada
 from app.core.security import gerar_codigo_acesso
 from app.models.enums import PerfilUsuario
 from app.models.usuario import Usuario
+from app.repositories.motorista import MotoristaRepositorio
 from app.repositories.usuario import UsuarioRepositorio
+from app.schemas.motorista import MotoristaCriar
 from app.schemas.usuario import UsuarioAtualizar, UsuarioCriar
 
 DIGITOS_CODIGO = 8
@@ -28,6 +31,7 @@ class UsuarioServico:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.usuarios = UsuarioRepositorio(db)
+        self.motoristas = MotoristaRepositorio(db)
 
     def obter(self, usuario_id: int) -> Usuario:
         usuario = self.usuarios.obter(usuario_id)
@@ -36,13 +40,35 @@ class UsuarioServico:
         return usuario
 
     def criar(self, dados: UsuarioCriar, criador: Usuario) -> Usuario:
-        valores = dados.model_dump()
+        valores = dados.model_dump(exclude={"motorista"})
         valores["codigo_acesso"] = self._gerar_codigo_unico()
         valores["criado_por_id"] = criador.id
-        usuario = self.usuarios.criar(valores)
-        usuario.codigo_acesso = codigo_do_usuario(usuario.id)
-        self.db.commit()
+        try:
+            usuario = self.usuarios.criar(valores)
+            usuario.codigo_acesso = codigo_do_usuario(usuario.id)
+            self.db.flush()
+            if dados.motorista is not None:
+                self._criar_motorista_vinculado(dados.motorista, usuario)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
         return usuario
+
+    def _criar_motorista_vinculado(self, dados: MotoristaCriar, usuario: Usuario) -> None:
+        if self.motoristas.existe_cpf(dados.cpf):
+            raise RegraNegada(f"CPF ja cadastrado: {dados.cpf}.")
+        self.motoristas.criar(
+            {
+                "usuario_id": usuario.id,
+                "nome": usuario.nome,
+                "cpf": dados.cpf,
+                "cnh_numero": dados.cnh_numero,
+                "cnh_categoria": dados.cnh_categoria,
+                "cnh_validade": dados.cnh_validade,
+                "telefone": dados.telefone,
+            }
+        )
 
     def atualizar(self, usuario_id: int, dados: UsuarioAtualizar) -> Usuario:
         usuario = self.obter(usuario_id)
