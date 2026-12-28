@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Entrar - Minha Frota</title>
   <link rel="stylesheet" href="./styles.css" />
+  <style>
+    body.tela-login { grid-template-rows: 1fr auto; }
+    .assinatura { padding: 1rem 1rem 1.5rem; text-align: center; font-size: 11px; color: var(--texto-fraco, #93a1b0); }
+    .assinatura p { margin: 0; }
+    .assinatura a { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+  </style>
 </head>
 <body class="tela-login pronto">
   <main class="login">
@@ -18,6 +24,11 @@
     </form>
     <p id="login-api" class="login-api">verificando API...</p>
   </main>
+
+  <footer class="assinatura">
+    <p>&copy; 2027 Mauricio Albano Leal &middot; Instagram <a href="https://www.instagram.com/omauricioleal_" target="_blank" rel="noopener noreferrer">@_omauricioleal</a></p>
+  </footer>
+
   <script src="./login.js"></script>
 </body>
 </html>
