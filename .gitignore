@@ -35,4 +35,7 @@ Thumbs.db
 desktop.ini
 
 # Logs
-*.logbackend/armazenamento/
+*.log
+
+# Armazenamento de uploads (arquivos enviados pela API)
+backend/armazenamento/
