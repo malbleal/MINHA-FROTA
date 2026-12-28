@@ -29,15 +29,12 @@ class UsuarioRepositorio:
         *,
         perfil: PerfilUsuario | None,
         ativo: bool | None,
-        unidade_id: int | None,
         nome: str | None,
     ) -> Select:
         if perfil is not None:
             consulta = consulta.where(Usuario.perfil == perfil)
         if ativo is not None:
             consulta = consulta.where(Usuario.ativo.is_(ativo))
-        if unidade_id is not None:
-            consulta = consulta.where(Usuario.unidade_id == unidade_id)
         if nome:
             consulta = consulta.where(Usuario.nome.ilike(f"%{nome.strip()}%"))
         return consulta
@@ -47,7 +44,6 @@ class UsuarioRepositorio:
         *,
         perfil: PerfilUsuario | None = None,
         ativo: bool | None = None,
-        unidade_id: int | None = None,
         nome: str | None = None,
         limite: int = 50,
         deslocamento: int = 0,
@@ -56,7 +52,6 @@ class UsuarioRepositorio:
             select(Usuario),
             perfil=perfil,
             ativo=ativo,
-            unidade_id=unidade_id,
             nome=nome,
         )
         consulta = consulta.order_by(Usuario.nome).limit(limite).offset(deslocamento)
@@ -67,14 +62,12 @@ class UsuarioRepositorio:
         *,
         perfil: PerfilUsuario | None = None,
         ativo: bool | None = None,
-        unidade_id: int | None = None,
         nome: str | None = None,
     ) -> int:
         consulta = self._aplicar_filtros(
             select(func.count(Usuario.id)),
             perfil=perfil,
             ativo=ativo,
-            unidade_id=unidade_id,
             nome=nome,
         )
         return int(self.db.execute(consulta).scalar_one())

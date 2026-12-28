@@ -38,7 +38,6 @@ def listar_veiculos(
     usuario: UsuarioAtual,
     situacao: Annotated[StatusVeiculo | None, Query(alias="status")] = None,
     ativo: bool | None = None,
-    unidade_id: int | None = None,
     placa: str | None = None,
     pagina: Annotated[int, Query(ge=1)] = 1,
     tamanho: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -47,7 +46,6 @@ def listar_veiculos(
     itens, total = VeiculoServico(db).listar(
         status=situacao,
         ativo=ativo,
-        unidade_id=unidade_id,
         placa=placa,
         limite=tamanho,
         deslocamento=(pagina - 1) * tamanho,

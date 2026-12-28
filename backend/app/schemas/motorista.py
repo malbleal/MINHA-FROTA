@@ -43,7 +43,6 @@ def _normalizar_categoria(valor: str) -> str:
 
 
 class MotoristaCriar(SchemaEntrada):
-    unidade_id: int | None = None
     usuario_id: int | None = None
     nome: str = Field(min_length=1, max_length=120)
     cpf: str
@@ -64,7 +63,6 @@ class MotoristaCriar(SchemaEntrada):
 
 
 class MotoristaAtualizar(SchemaEntrada):
-    unidade_id: int | None = None
     usuario_id: int | None = None
     nome: str | None = Field(default=None, min_length=1, max_length=120)
     cpf: str | None = None
@@ -89,7 +87,6 @@ class MotoristaSaida(SchemaSaida):
     """Saida padrao: sem CPF e sem numero da CNH."""
 
     id: int
-    unidade_id: int | None
     usuario_id: int | None
     nome: str
     cnh_categoria: str

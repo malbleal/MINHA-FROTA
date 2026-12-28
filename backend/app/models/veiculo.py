@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String, text
+from sqlalchemy import Boolean, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     from app.models.movimentacao import Movimentacao
     from app.models.ocorrencia import Ocorrencia
     from app.models.ordem_manutencao import OrdemManutencao
-    from app.models.unidade import Unidade
 
 
 class Veiculo(Base, TimestampMixin):
@@ -24,9 +23,6 @@ class Veiculo(Base, TimestampMixin):
     __tablename__ = "veiculo"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    unidade_id: Mapped[int | None] = mapped_column(
-        ForeignKey("unidade.id", ondelete="SET NULL"), nullable=True, index=True
-    )
     placa: Mapped[str] = mapped_column(String(10), unique=True, nullable=False)
     renavam: Mapped[str | None] = mapped_column(String(11), unique=True, nullable=True)
     marca: Mapped[str] = mapped_column(String(60), nullable=False)
@@ -48,7 +44,6 @@ class Veiculo(Base, TimestampMixin):
         Boolean, nullable=False, default=True, server_default=text("true")
     )
 
-    unidade: Mapped["Unidade | None"] = relationship(back_populates="veiculos")
     movimentacoes: Mapped[list["Movimentacao"]] = relationship(
         back_populates="veiculo"
     )

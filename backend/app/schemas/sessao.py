@@ -11,5 +11,4 @@ class SessaoSaida(SchemaSaida):
     id: int
     nome: str
     perfil: PerfilUsuario
-    unidade_id: int | None
     motorista_id: int | None

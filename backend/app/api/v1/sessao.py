@@ -17,6 +17,5 @@ def obter_sessao(usuario: UsuarioAtual) -> SessaoSaida:
         id=usuario.id,
         nome=usuario.nome,
         perfil=usuario.perfil,
-        unidade_id=usuario.unidade_id,
         motorista_id=motorista.id if motorista is not None else None,
     )

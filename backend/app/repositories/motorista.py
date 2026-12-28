@@ -28,14 +28,11 @@ class MotoristaRepositorio:
         consulta: Select,
         *,
         ativo: bool | None,
-        unidade_id: int | None,
         nome: str | None,
         cnh_ate: date | None,
     ) -> Select:
         if ativo is not None:
             consulta = consulta.where(Motorista.ativo.is_(ativo))
-        if unidade_id is not None:
-            consulta = consulta.where(Motorista.unidade_id == unidade_id)
         if nome:
             consulta = consulta.where(Motorista.nome.ilike(f"%{nome.strip()}%"))
         if cnh_ate is not None:
@@ -46,7 +43,6 @@ class MotoristaRepositorio:
         self,
         *,
         ativo: bool | None = None,
-        unidade_id: int | None = None,
         nome: str | None = None,
         cnh_ate: date | None = None,
         limite: int = 50,
@@ -55,7 +51,6 @@ class MotoristaRepositorio:
         consulta = self._aplicar_filtros(
             select(Motorista),
             ativo=ativo,
-            unidade_id=unidade_id,
             nome=nome,
             cnh_ate=cnh_ate,
         )
@@ -66,14 +61,12 @@ class MotoristaRepositorio:
         self,
         *,
         ativo: bool | None = None,
-        unidade_id: int | None = None,
         nome: str | None = None,
         cnh_ate: date | None = None,
     ) -> int:
         consulta = self._aplicar_filtros(
             select(func.count(Motorista.id)),
             ativo=ativo,
-            unidade_id=unidade_id,
             nome=nome,
             cnh_ate=cnh_ate,
         )

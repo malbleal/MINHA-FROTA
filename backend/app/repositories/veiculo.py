@@ -30,15 +30,12 @@ class VeiculoRepositorio:
         *,
         status: StatusVeiculo | None,
         ativo: bool | None,
-        unidade_id: int | None,
         placa: str | None,
     ) -> Select:
         if status is not None:
             consulta = consulta.where(Veiculo.status == status)
         if ativo is not None:
             consulta = consulta.where(Veiculo.ativo.is_(ativo))
-        if unidade_id is not None:
-            consulta = consulta.where(Veiculo.unidade_id == unidade_id)
         if placa:
             consulta = consulta.where(Veiculo.placa == placa)
         return consulta
@@ -48,7 +45,6 @@ class VeiculoRepositorio:
         *,
         status: StatusVeiculo | None = None,
         ativo: bool | None = None,
-        unidade_id: int | None = None,
         placa: str | None = None,
         limite: int = 50,
         deslocamento: int = 0,
@@ -57,7 +53,6 @@ class VeiculoRepositorio:
             select(Veiculo),
             status=status,
             ativo=ativo,
-            unidade_id=unidade_id,
             placa=placa,
         )
         consulta = consulta.order_by(Veiculo.placa).limit(limite).offset(deslocamento)
@@ -68,14 +63,12 @@ class VeiculoRepositorio:
         *,
         status: StatusVeiculo | None = None,
         ativo: bool | None = None,
-        unidade_id: int | None = None,
         placa: str | None = None,
     ) -> int:
         consulta = self._aplicar_filtros(
             select(func.count(Veiculo.id)),
             status=status,
             ativo=ativo,
-            unidade_id=unidade_id,
             placa=placa,
         )
         return int(self.db.execute(consulta).scalar_one())
@@ -104,12 +97,10 @@ class VeiculoRepositorio:
             consulta = consulta.where(Veiculo.id != ignorar_id)
         return self.db.execute(consulta.limit(1)).scalar_one_or_none() is not None
 
-    def listar_disponiveis(self, unidade_id: int | None = None) -> Sequence[Veiculo]:
+    def listar_disponiveis(self) -> Sequence[Veiculo]:
         consulta = select(Veiculo).where(
             Veiculo.ativo.is_(True),
             Veiculo.status == StatusVeiculo.DISPONIVEL,
         )
-        if unidade_id is not None:
-            consulta = consulta.where(Veiculo.unidade_id == unidade_id)
         consulta = consulta.order_by(Veiculo.placa)
         return self.db.execute(consulta).scalars().all()

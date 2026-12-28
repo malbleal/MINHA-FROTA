@@ -43,7 +43,6 @@ def listar_motoristas(
     db: Sessao,
     usuario: UsuarioAtual,
     ativo: bool | None = None,
-    unidade_id: int | None = None,
     nome: str | None = None,
     cnh_ate: date | None = None,
     pagina: Annotated[int, Query(ge=1)] = 1,
@@ -52,7 +51,6 @@ def listar_motoristas(
     """Lista os motoristas; cnh_ate filtra por validade limite."""
     itens, total = MotoristaServico(db).listar(
         ativo=ativo,
-        unidade_id=unidade_id,
         nome=nome,
         cnh_ate=cnh_ate,
         limite=tamanho,

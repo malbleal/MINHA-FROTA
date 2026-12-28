@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     from app.models.anotacao_movimentacao import AnotacaoMovimentacao
     from app.models.motorista import Motorista
     from app.models.movimentacao import Movimentacao
-    from app.models.unidade import Unidade
 
 
 class Usuario(Base, TimestampMixin):
@@ -24,9 +23,6 @@ class Usuario(Base, TimestampMixin):
     __tablename__ = "usuario"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    unidade_id: Mapped[int | None] = mapped_column(
-        ForeignKey("unidade.id", ondelete="SET NULL"), nullable=True, index=True
-    )
     nome: Mapped[str] = mapped_column(String(120), nullable=False)
     perfil: Mapped[PerfilUsuario] = mapped_column(
         enum_type(PerfilUsuario, "perfil_usuario"), nullable=False
@@ -39,7 +35,6 @@ class Usuario(Base, TimestampMixin):
         ForeignKey("usuario.id", ondelete="SET NULL"), nullable=True
     )
 
-    unidade: Mapped["Unidade | None"] = relationship(back_populates="usuarios")
     criado_por: Mapped["Usuario | None"] = relationship(remote_side=[id])
     motorista: Mapped["Motorista | None"] = relationship(back_populates="usuario")
     movimentacoes_solicitadas: Mapped[list["Movimentacao"]] = relationship(

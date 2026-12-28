@@ -11,7 +11,6 @@ from app.models.motorista import Motorista
 from app.models.movimentacao import Movimentacao
 from app.models.ocorrencia import Ocorrencia
 from app.models.ordem_manutencao import OrdemManutencao
-from app.models.unidade import Unidade
 from app.models.usuario import Usuario
 from app.models.veiculo import Veiculo
 from app.models.vistoria import Vistoria
@@ -29,7 +28,6 @@ __all__ = [
     "Ocorrencia",
     "OrdemManutencao",
     "TimestampMixin",
-    "Unidade",
     "Usuario",
     "Veiculo",
     "Vistoria",

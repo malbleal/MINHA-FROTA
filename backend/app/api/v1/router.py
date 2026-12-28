@@ -13,7 +13,6 @@ from app.api.v1 import (
     ocorrencia,
     painel,
     sessao,
-    unidade,
     usuario,
     veiculo,
     vistoria,
@@ -32,4 +31,3 @@ api_router.include_router(manutencao.router)
 api_router.include_router(documento.router)
 api_router.include_router(usuario.router)
 api_router.include_router(motorista.router)
-api_router.include_router(unidade.router)

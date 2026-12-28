@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from app.core.errors import Conflito, NaoEncontrado, RegraNegada
 from app.models.enums import PerfilUsuario
 from app.models.motorista import Motorista
-from app.models.unidade import Unidade
 from app.models.usuario import Usuario
 from app.repositories.motorista import MotoristaRepositorio
 from app.schemas.motorista import MotoristaAtualizar, MotoristaCriar
@@ -29,7 +28,6 @@ class MotoristaServico:
 
     def criar(self, dados: MotoristaCriar) -> Motorista:
         valores = dados.model_dump()
-        self._validar_unidade(valores.get("unidade_id"))
         self._validar_usuario(valores.get("usuario_id"))
         if self.motoristas.existe_cpf(valores["cpf"]):
             raise Conflito(f"CPF ja cadastrado: {valores['cpf']}.")
@@ -40,8 +38,6 @@ class MotoristaServico:
     def atualizar(self, motorista_id: int, dados: MotoristaAtualizar) -> Motorista:
         motorista = self.obter(motorista_id)
         valores = dados.model_dump(exclude_unset=True)
-        if "unidade_id" in valores:
-            self._validar_unidade(valores["unidade_id"])
         if "usuario_id" in valores:
             self._validar_usuario(valores["usuario_id"], ignorar_id=motorista.id)
         if "cpf" in valores and self.motoristas.existe_cpf(
@@ -72,7 +68,6 @@ class MotoristaServico:
         self,
         *,
         ativo: bool | None = None,
-        unidade_id: int | None = None,
         nome: str | None = None,
         cnh_ate: date | None = None,
         limite: int = 50,
@@ -81,7 +76,6 @@ class MotoristaServico:
         itens = list(
             self.motoristas.listar(
                 ativo=ativo,
-                unidade_id=unidade_id,
                 nome=nome,
                 cnh_ate=cnh_ate,
                 limite=limite,
@@ -90,17 +84,10 @@ class MotoristaServico:
         )
         total = self.motoristas.contar(
             ativo=ativo,
-            unidade_id=unidade_id,
             nome=nome,
             cnh_ate=cnh_ate,
         )
         return itens, total
-
-    def _validar_unidade(self, unidade_id: int | None) -> None:
-        if unidade_id is None:
-            return
-        if self.db.get(Unidade, unidade_id) is None:
-            raise NaoEncontrado("Unidade nao encontrada.")
 
     def _validar_usuario(self, usuario_id: int | None, ignorar_id: int | None = None) -> None:
         if usuario_id is None:

@@ -38,7 +38,6 @@ def _validar_ano(valor: int | None) -> int | None:
 
 
 class VeiculoCriar(SchemaEntrada):
-    unidade_id: int | None = None
     placa: str
     renavam: str | None = None
     marca: str = Field(min_length=1, max_length=60)
@@ -66,7 +65,6 @@ class VeiculoCriar(SchemaEntrada):
 
 
 class VeiculoAtualizar(SchemaEntrada):
-    unidade_id: int | None = None
     placa: str | None = None
     renavam: str | None = None
     marca: str | None = Field(default=None, min_length=1, max_length=60)
@@ -96,7 +94,6 @@ class VeiculoAtualizar(SchemaEntrada):
 
 class VeiculoSaida(SchemaSaida):
     id: int
-    unidade_id: int | None
     placa: str
     renavam: str | None
     marca: str

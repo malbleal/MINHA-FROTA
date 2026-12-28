@@ -1,4 +1,4 @@
-"""Valida as rotas de usuario, motorista e unidade com TestClient."""
+"""Valida as rotas de usuario (so administrador) e motorista com TestClient."""
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -72,36 +72,46 @@ def main() -> None:
         json={"nome": "Portaria cria", "perfil": "motorista"},
         headers=cabecalho("portaria"),
     )
-    print("portaria cria usuario         :", resposta.status_code, resposta.json().get("detalhe"))
+    print("portaria cria usuario         :", resposta.status_code, "(esperado 403)")
+
+    resposta = cliente.post(
+        "/api/v1/usuarios",
+        json={"nome": "Gestor cria", "perfil": "motorista"},
+        headers=cabecalho("gestor"),
+    )
+    print("gestor cria usuario           :", resposta.status_code, "(esperado 403)")
 
     resposta = cliente.post(
         "/api/v1/usuarios",
         json={"nome": "Novo Motorista", "perfil": "motorista"},
-        headers=cabecalho("gestor"),
+        headers=cabecalho("administrador"),
     )
     criado = resposta.json()
     codigo = str(criado.get("codigo_acesso", ""))
-    print("gestor cria usuario           :", resposta.status_code, codigo)
+    print("admin cria usuario            :", resposta.status_code, codigo)
     print("codigo do ano                 :", codigo.startswith(ano), len(codigo))
     usuario_id = criado["id"]
 
     resposta = cliente.get("/api/v1/usuarios", headers=cabecalho("gestor"))
-    print("listar usuarios               :", resposta.status_code, resposta.json().get("total"))
+    print("gestor lista usuarios         :", resposta.status_code, "(esperado 403)")
 
-    resposta = cliente.get(f"/api/v1/usuarios/{usuario_id}", headers=cabecalho("gestor"))
+    resposta = cliente.get("/api/v1/usuarios", headers=cabecalho("administrador"))
+    print("admin lista usuarios          :", resposta.status_code, resposta.json().get("total"))
+
+    resposta = cliente.get(f"/api/v1/usuarios/{usuario_id}", headers=cabecalho("administrador"))
     print("obter usuario                 :", resposta.status_code, resposta.json().get("codigo_acesso") == codigo)
 
     resposta = cliente.patch(
         f"/api/v1/usuarios/{usuario_id}",
         json={"nome": "Novo Motorista Editado"},
-        headers=cabecalho("gestor"),
+        headers=cabecalho("administrador"),
     )
     print("atualizar usuario             :", resposta.status_code, resposta.json().get("nome"))
 
-    resposta = cliente.delete(f"/api/v1/usuarios/{usuario_id}", headers=cabecalho("gestor"))
+    resposta = cliente.delete(f"/api/v1/usuarios/{usuario_id}", headers=cabecalho("administrador"))
     print("inativar usuario              :", resposta.status_code, resposta.json().get("ativo"))
 
-    resposta = cliente.post(f"/api/v1/usuarios/{usuario_id}/reativar", headers=cabecalho("gestor"))
+    resposta = cliente.post(f"/api/v1/usuarios/{usuario_id}/reativar", headers=cabecalho("administrador"))
     print("reativar usuario              :", resposta.status_code, resposta.json().get("ativo"))
 
     resposta = cliente.delete(
@@ -114,7 +124,7 @@ def main() -> None:
         f"/api/v1/usuarios/{ids['administrador']}",
         headers=cabecalho("gestor"),
     )
-    print("inativar ultimo admin         :", resposta.status_code, resposta.json().get("detalhe"))
+    print("gestor inativa admin          :", resposta.status_code, "(esperado 403)")
 
     corpo = {
         "nome": "Motorista Teste",
@@ -169,9 +179,6 @@ def main() -> None:
 
     resposta = cliente.post(f"/api/v1/motoristas/{motorista_id}/reativar", headers=cabecalho("gestor"))
     print("reativar motorista            :", resposta.status_code, resposta.json().get("ativo"))
-
-    resposta = cliente.get("/api/v1/unidades", headers=cabecalho("motorista"))
-    print("listar unidades               :", resposta.status_code, len(resposta.json()))
 
     limpar(usuario_id)
     print("Validacao concluida.")

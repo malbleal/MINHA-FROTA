@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from app.core.errors import NaoEncontrado, RegraNegada
 from app.core.security import gerar_codigo_acesso
 from app.models.enums import PerfilUsuario
-from app.models.unidade import Unidade
 from app.models.usuario import Usuario
 from app.repositories.usuario import UsuarioRepositorio
 from app.schemas.usuario import UsuarioAtualizar, UsuarioCriar
@@ -38,7 +37,6 @@ class UsuarioServico:
 
     def criar(self, dados: UsuarioCriar, criador: Usuario) -> Usuario:
         valores = dados.model_dump()
-        self._validar_unidade(valores.get("unidade_id"))
         valores["codigo_acesso"] = self._gerar_codigo_unico()
         valores["criado_por_id"] = criador.id
         usuario = self.usuarios.criar(valores)
@@ -49,8 +47,6 @@ class UsuarioServico:
     def atualizar(self, usuario_id: int, dados: UsuarioAtualizar) -> Usuario:
         usuario = self.obter(usuario_id)
         valores = dados.model_dump(exclude_unset=True)
-        if "unidade_id" in valores:
-            self._validar_unidade(valores["unidade_id"])
         if "perfil" in valores and valores["perfil"] is not PerfilUsuario.ADMINISTRADOR:
             self._garantir_admin_restante(usuario)
         if valores.get("ativo") is False:
@@ -83,7 +79,6 @@ class UsuarioServico:
         *,
         perfil: PerfilUsuario | None = None,
         ativo: bool | None = None,
-        unidade_id: int | None = None,
         nome: str | None = None,
         limite: int = 50,
         deslocamento: int = 0,
@@ -92,7 +87,6 @@ class UsuarioServico:
             self.usuarios.listar(
                 perfil=perfil,
                 ativo=ativo,
-                unidade_id=unidade_id,
                 nome=nome,
                 limite=limite,
                 deslocamento=deslocamento,
@@ -101,7 +95,6 @@ class UsuarioServico:
         total = self.usuarios.contar(
             perfil=perfil,
             ativo=ativo,
-            unidade_id=unidade_id,
             nome=nome,
         )
         return itens, total
@@ -119,9 +112,3 @@ class UsuarioServico:
             if not self.usuarios.existe_codigo(codigo):
                 return codigo
         raise NaoEncontrado("Nao foi possivel gerar um codigo temporario.")
-
-    def _validar_unidade(self, unidade_id: int | None) -> None:
-        if unidade_id is None:
-            return
-        if self.db.get(Unidade, unidade_id) is None:
-            raise NaoEncontrado("Unidade nao encontrada.")
