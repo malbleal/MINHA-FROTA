@@ -7,6 +7,7 @@ const PODE = {
   inativarVeiculo: ['administrador', 'gestor'],
   solicitar: ['administrador', 'motorista'],
   liberar: ['administrador', 'portaria'],
+  recusar: ['administrador', 'portaria'],
   encerrar: ['administrador', 'portaria'],
   cancelar: ['administrador', 'motorista', 'portaria'],
   anotar: ['administrador', 'portaria'],
@@ -19,6 +20,15 @@ const PODE = {
   anexoOcorrencia: ['administrador', 'motorista'],
   manutencao: ['administrador', 'gestor'],
 };
+
+const ABAS_POR_PERFIL = {
+  administrador: ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'],
+  gestor: ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'],
+  portaria: ['veiculos', 'movimentacoes', 'vistorias'],
+  motorista: ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias'],
+};
+
+const ABAS_FIXAS = ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'];
 
 const estado = {
   sessao: null,
@@ -524,15 +534,9 @@ async function carregarMovimentacoes(pagina = 1) {
   renderPaginacao('movimentacoes', carregarMovimentacoes);
 }
 
-function renderMovimentacoes() {
-  const corpo = $('#corpo-movimentacoes');
-  corpo.innerHTML = '';
-  if (!estado.movimentacoes.itens.length) {
-    corpo.appendChild(linha(['-', 'nenhuma movimentacao', '-', '-', '-', '-', '-', '-', '-']));
-    return;
-  }
-  estado.movimentacoes.itens.forEach((movimentacao) => {
-    const acoes = celulaAcoes([
+function acoesMovimentacao(movimentacao) {
+  if (movimentacao.status === 'reservada') {
+    const botoes = [
       {
         rotulo: 'Liberar',
         acao: 'liberar',
@@ -555,14 +559,61 @@ function renderMovimentacoes() {
         },
       },
       {
-        rotulo: 'Encerrar',
+        rotulo: 'Recusar',
+        acao: 'recusar',
+        aoClicar: async () => {
+          const confirmado = await abrirModal({
+            titulo: 'Recusar solicitacao',
+            texto: `Recusar a solicitacao #${movimentacao.id}? O veiculo volta a ficar disponivel.`,
+            confirmar: 'Recusar',
+            cancelar: 'Voltar',
+          });
+          if (confirmado === null) return;
+          try {
+            await requisitar('POST', `/movimentacoes/${movimentacao.id}/recusar`);
+            await carregarMovimentacoes(estado.movimentacoes.pagina);
+            await carregarVeiculos(estado.veiculos.pagina);
+          } catch (erro) {
+            avisarErro(erro.message);
+          }
+        },
+      },
+    ];
+    if (estado.sessao && estado.sessao.perfil === 'motorista') {
+      botoes.push({
+        rotulo: 'Cancelar',
+        acao: 'cancelar',
+        aoClicar: async () => {
+          const confirmado = await abrirModal({
+            titulo: 'Cancelar movimentacao',
+            texto: `Cancelar a movimentacao ${movimentacao.id}?`,
+            confirmar: 'Cancelar movimentacao',
+            cancelar: 'Voltar',
+          });
+          if (confirmado === null) return;
+          try {
+            await requisitar('POST', `/movimentacoes/${movimentacao.id}/cancelar`);
+            await carregarMovimentacoes(estado.movimentacoes.pagina);
+            await carregarVeiculos(estado.veiculos.pagina);
+          } catch (erro) {
+            avisarErro(erro.message);
+          }
+        },
+      });
+    }
+    return botoes;
+  }
+  if (movimentacao.status === 'em_uso') {
+    return [
+      {
+        rotulo: 'Retorno',
         acao: 'encerrar',
         aoClicar: async () => {
           const valor = await abrirModal({
-            titulo: `Encerrar movimentacao #${movimentacao.id}`,
+            titulo: `Retorno do veiculo - movimentacao #${movimentacao.id}`,
             rotulo: 'Hodometro de retorno (km)',
             tipo: 'number',
-            confirmar: 'Encerrar',
+            confirmar: 'Registrar retorno',
             validar: validarInteiro,
           });
           if (valor === null) return;
@@ -575,6 +626,10 @@ function renderMovimentacoes() {
           }
         },
       },
+    ];
+  }
+  if (movimentacao.status === 'recusada') {
+    return [
       {
         rotulo: 'Anotar',
         acao: 'anotar',
@@ -594,31 +649,24 @@ function renderMovimentacoes() {
           }
         },
       },
-      {
-        rotulo: 'Cancelar',
-        acao: 'cancelar',
-        aoClicar: async () => {
-          const confirmado = await abrirModal({
-            titulo: 'Cancelar movimentacao',
-            texto: `Cancelar a movimentacao ${movimentacao.id}?`,
-            confirmar: 'Cancelar movimentacao',
-            cancelar: 'Voltar',
-          });
-          if (confirmado === null) return;
-          try {
-            await requisitar('POST', `/movimentacoes/${movimentacao.id}/cancelar`);
-            await carregarMovimentacoes(estado.movimentacoes.pagina);
-            await carregarVeiculos(estado.veiculos.pagina);
-          } catch (erro) {
-            avisarErro(erro.message);
-          }
-        },
-      },
-    ]);
+    ];
+  }
+  return [];
+}
+
+function renderMovimentacoes() {
+  const corpo = $('#corpo-movimentacoes');
+  corpo.innerHTML = '';
+  if (!estado.movimentacoes.itens.length) {
+    corpo.appendChild(linha(['-', 'nenhuma movimentacao', '-', '-', '-', '-', '-', '-', '-']));
+    return;
+  }
+  estado.movimentacoes.itens.forEach((movimentacao) => {
+    const acoes = celulaAcoes(acoesMovimentacao(movimentacao));
     corpo.appendChild(linha([
       movimentacao.id,
-      movimentacao.veiculo_id,
-      movimentacao.motorista_id,
+      movimentacao.veiculo_placa || movimentacao.veiculo_id,
+      movimentacao.motorista_nome || movimentacao.motorista_id,
       selo(movimentacao.status),
       dataHora(movimentacao.solicitada_em),
       movimentacao.hodometro_saida === null ? '-' : movimentacao.hodometro_saida,
@@ -922,8 +970,16 @@ function aplicarPermissoes() {
   $$('[data-acao]').forEach((elemento) => {
     elemento.hidden = !pode(elemento.dataset.acao);
   });
-  const abaManutencao = $('[data-aba="manutencoes"]');
-  if (abaManutencao) abaManutencao.hidden = !pode('manutencao');
+  const permitidas = ABAS_POR_PERFIL[estado.sessao ? estado.sessao.perfil : ''] || null;
+  $$('.aba').forEach((botao) => {
+    const nome = botao.dataset.aba;
+    if (!ABAS_FIXAS.includes(nome)) return;
+    if (nome === 'manutencoes') {
+      botao.hidden = !pode('manutencao');
+      return;
+    }
+    botao.hidden = !(permitidas && permitidas.includes(nome));
+  });
 }
 
 function ligarEventos() {
@@ -1216,7 +1272,9 @@ async function iniciar() {
   const campoData = $('#form-abastecimento [name="abastecido_em"]');
   if (campoData) campoData.value = agora.toISOString().slice(0, 16);
   await carregarVeiculosSelect();
-  ativarAba('painel');
+  const permitidas = ABAS_POR_PERFIL[estado.sessao.perfil] || ['painel'];
+  const inicial = permitidas.find((nome) => $(`[data-aba="${nome}"]`)) || 'painel';
+  ativarAba(inicial);
 }
 
 document.addEventListener('DOMContentLoaded', iniciar);

@@ -1,37 +1,35 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+<html lang="pt-BR"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Minha Frota</title>
-  <link rel="stylesheet" href="./styles.css" />
-  <link rel="stylesheet" href="./painel.css" />
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./painel.css">
   <style>
     .assinatura { padding: 1.25rem 1rem 1.5rem; text-align: center; font-size: 11px; color: var(--texto-fraco, #93a1b0); }
     .assinatura p { margin: 0; }
     .assinatura a { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
   </style>
-  <link rel="icon" type="image/png" href="./icone-192.png" />
-  <link rel="apple-touch-icon" href="./icone-192.png" />
-  <meta name="theme-color" content="#0f1419" />
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icone-192.png">
+  <link rel="apple-touch-icon" href="./icone-192.png">
+  <meta name="theme-color" content="#0f1419">
+  <link rel="manifest" href="./manifest.json">
 </head>
 
 <body>
   <header class="topo">
     <div class="marca">
       <h1>Minha Frota</h1>
-      <p class="subtitulo">API v1 &middot; painel operacional</p>
+      <p class="subtitulo">API v1 · painel operacional</p>
     </div>
-    <div class="usuario" id="usuario" hidden>
+    <div class="usuario" id="usuario" hidden="">
       <span id="usuario-nome" class="usuario-nome"></span>
       <span id="usuario-perfil" class="selo"></span>
-      <a id="botao-bi" class="botao-bi" href="./bi.html" hidden>BI</a>
+      <a id="botao-bi" class="botao-bi" href="./bi.html" hidden="">BI</a>
       <button id="sair" type="button" class="secundario">Sair</button>
     </div>
   </header>
 
-  <nav class="abas" id="abas" hidden>
+  <nav class="abas" id="abas" hidden="">
     <button type="button" class="aba ativa" data-aba="painel">Painel</button>
     <button type="button" class="aba" data-aba="veiculos">Veiculos</button>
     <button type="button" class="aba" data-aba="movimentacoes">Movimentacoes</button>
@@ -41,7 +39,7 @@
     <button type="button" class="aba" data-aba="manutencoes">Manutencao</button>
   </nav>
 
-  <main id="conteudo" hidden>
+  <main id="conteudo" hidden="">
     <section class="painel ativo" id="aba-painel">
       <div class="indicadores" id="painel-indicadores" aria-labelledby="painel-titulo">
         <div class="indicadores-topo">
@@ -77,7 +75,7 @@
             </select>
           </label>
           <label>Placa
-            <input id="filtro-veiculo-placa" type="text" maxlength="7" placeholder="ABC1D23" />
+            <input id="filtro-veiculo-placa" type="text" maxlength="7" placeholder="ABC1D23">
           </label>
         </div>
         <button id="filtrar-veiculos" type="button">Filtrar</button>
@@ -93,15 +91,15 @@
       <form class="cartao" id="form-veiculo" data-acao="criarVeiculo">
         <h2>Novo veiculo</h2>
         <div class="grade">
-          <label>Placa <input name="placa" required maxlength="7" placeholder="ABC1D23" /></label>
-          <label>Renavam <input name="renavam" maxlength="11" /></label>
-          <label>Marca <input name="marca" required maxlength="60" /></label>
-          <label>Modelo <input name="modelo" required maxlength="80" /></label>
-          <label>Ano fabricacao <input name="ano_fabricacao" type="number" min="1900" /></label>
-          <label>Ano modelo <input name="ano_modelo" type="number" min="1900" /></label>
-          <label>Cor <input name="cor" maxlength="40" /></label>
-          <label>Tipo <input name="tipo" maxlength="40" /></label>
-          <label>Hodometro <input name="hodometro_atual" type="number" min="0" value="0" /></label>
+          <label>Placa <input name="placa" required="" maxlength="7" placeholder="ABC1D23"></label>
+          <label>Renavam <input name="renavam" maxlength="11"></label>
+          <label>Marca <input name="marca" required="" maxlength="60"></label>
+          <label>Modelo <input name="modelo" required="" maxlength="80"></label>
+          <label>Ano fabricacao <input name="ano_fabricacao" type="number" min="1900"></label>
+          <label>Ano modelo <input name="ano_modelo" type="number" min="1900"></label>
+          <label>Cor <input name="cor" maxlength="40"></label>
+          <label>Tipo <input name="tipo" maxlength="40"></label>
+          <label>Hodometro <input name="hodometro_atual" type="number" min="0" value="0"></label>
         </div>
         <button type="submit">Cadastrar</button>
       </form>
@@ -118,6 +116,7 @@
               <option value="em_uso">em uso</option>
               <option value="encerrada">encerrada</option>
               <option value="cancelada">cancelada</option>
+              <option value="recusada">recusada</option>
             </select>
           </label>
           <label>Atrasada
@@ -144,7 +143,7 @@
         <p class="nota">A reserva e feita no ato do pedido; a portaria libera a saida.</p>
         <div class="grade">
           <label>Veiculo
-            <select name="veiculo_id" data-select-veiculo required></select>
+            <select name="veiculo_id" data-select-veiculo="" required=""></select>
           </label>
         </div>
         <button type="submit">Solicitar</button>
@@ -156,7 +155,7 @@
         <h2>Vistorias</h2>
         <div class="grade">
           <label>Movimentacao (id)
-            <input id="vistoria-movimentacao" type="number" min="1" />
+            <input id="vistoria-movimentacao" type="number" min="1">
           </label>
         </div>
         <button id="carregar-vistorias" type="button">Carregar</button>
@@ -172,24 +171,24 @@
         <h2>Novo checklist</h2>
         <div class="grade">
           <label>Momento
-            <select name="momento" required>
+            <select name="momento" required="">
               <option value="saida">saida</option>
               <option value="retorno">retorno</option>
             </select>
           </label>
         </div>
         <div class="checks">
-          <label><input type="checkbox" name="pneus_ok" checked /> Pneus ok?</label>
-          <label><input type="checkbox" name="luzes_ok" checked /> Luzes ok?</label>
-          <label><input type="checkbox" name="fluidos_ok" checked /> Fluidos ok?</label>
-          <label><input type="checkbox" name="tem_avarias" id="vistoria-tem-avarias" /> Tem avarias?</label>
-          <label><input type="checkbox" name="tanque_cheio" id="vistoria-tanque-cheio" checked /> Tanque cheio?</label>
+          <label><input type="checkbox" name="pneus_ok" checked=""> Pneus ok?</label>
+          <label><input type="checkbox" name="luzes_ok" checked=""> Luzes ok?</label>
+          <label><input type="checkbox" name="fluidos_ok" checked=""> Fluidos ok?</label>
+          <label><input type="checkbox" name="tem_avarias" id="vistoria-tem-avarias"> Tem avarias?</label>
+          <label><input type="checkbox" name="tanque_cheio" id="vistoria-tanque-cheio" checked=""> Tanque cheio?</label>
         </div>
         <div class="grade">
-          <label id="campo-avarias" hidden>Descricao das avarias (ate 100)
-            <input name="avarias_descricao" maxlength="100" />
+          <label id="campo-avarias" hidden="">Descricao das avarias (ate 100)
+            <input name="avarias_descricao" maxlength="100">
           </label>
-          <label id="campo-fracao" hidden>Fracao do tanque
+          <label id="campo-fracao" hidden="">Fracao do tanque
             <select name="fracao_tanque">
               <option value="3_4">3/4</option>
               <option value="1_2">1/2</option>
@@ -207,7 +206,7 @@
         <h2>Abastecimentos</h2>
         <div class="grade">
           <label>Veiculo
-            <select id="filtro-abastecimento-veiculo" data-select-veiculo></select>
+            <select id="filtro-abastecimento-veiculo" data-select-veiculo=""></select>
           </label>
         </div>
         <button id="filtrar-abastecimentos" type="button">Filtrar</button>
@@ -224,11 +223,11 @@
         <h2>Novo abastecimento</h2>
         <p class="nota">So vale com movimentacao aberta do motorista da sessao. A foto do comprovante e obrigatoria.</p>
         <div class="grade">
-          <label>Litros <input name="litros" type="number" step="0.001" min="0.001" required /></label>
-          <label>Valor total <input name="valor_total" type="number" step="0.01" min="0.01" required /></label>
-          <label>Hodometro <input name="hodometro" type="number" min="0" required /></label>
-          <label>Abastecido em <input name="abastecido_em" type="datetime-local" required /></label>
-          <label>Comprovante <input name="arquivos" type="file" accept="image/*" multiple required /></label>
+          <label>Litros <input name="litros" type="number" step="0.001" min="0.001" required=""></label>
+          <label>Valor total <input name="valor_total" type="number" step="0.01" min="0.01" required=""></label>
+          <label>Hodometro <input name="hodometro" type="number" min="0" required=""></label>
+          <label>Abastecido em <input name="abastecido_em" type="datetime-local" required=""></label>
+          <label>Comprovante <input name="arquivos" type="file" accept="image/*" multiple="" required=""></label>
         </div>
         <button type="submit">Lancar</button>
       </form>
@@ -271,10 +270,10 @@
         <h2>Nova ocorrencia</h2>
         <div class="grade">
           <label>Veiculo
-            <select name="veiculo_id" data-select-veiculo required></select>
+            <select name="veiculo_id" data-select-veiculo="" required=""></select>
           </label>
           <label>Tipo
-            <select name="tipo" required>
+            <select name="tipo" required="">
               <option value="arranhao">Arranhao</option>
               <option value="batida_leve">Batida leve</option>
               <option value="batida_grave">Batida grave</option>
@@ -283,16 +282,16 @@
           </label>
         </div>
         <label class="bloco">Descricao
-          <textarea name="descricao" rows="3" maxlength="4000" required></textarea>
+          <textarea name="descricao" rows="3" maxlength="4000" required=""></textarea>
         </label>
         <button type="submit">Registrar</button>
       </form>
 
-      <div class="cartao" id="ocorrencia-detalhe" hidden>
+      <div class="cartao" id="ocorrencia-detalhe" hidden="">
         <h2>Ocorrencia <span id="ocorrencia-detalhe-id"></span></h2>
         <div class="grade">
           <label>Vincular a movimentacao (id)
-            <input id="ocorrencia-movimentacao" type="number" min="1" />
+            <input id="ocorrencia-movimentacao" type="number" min="1">
           </label>
         </div>
         <button id="vincular-ocorrencia" type="button" data-acao="vincularOcorrencia">Vincular</button>
@@ -308,7 +307,7 @@
         <button id="alterar-status-ocorrencia" type="button" data-acao="statusOcorrencia">Aplicar status</button>
         <h3>Anexos</h3>
         <div class="grade">
-          <label>Arquivos <input id="ocorrencia-arquivos" type="file" multiple /></label>
+          <label>Arquivos <input id="ocorrencia-arquivos" type="file" multiple=""></label>
         </div>
         <button id="enviar-anexos-ocorrencia" type="button" data-acao="anexoOcorrencia">Enviar anexos</button>
         <ul id="lista-anexos-ocorrencia" class="registros"></ul>
@@ -343,15 +342,15 @@
         <h2>Abrir ordem</h2>
         <div class="grade">
           <label>Veiculo
-            <select name="veiculo_id" data-select-veiculo required></select>
+            <select name="veiculo_id" data-select-veiculo="" required=""></select>
           </label>
-          <label>Ocorrencia (id) <input name="ocorrencia_id" type="number" min="1" /></label>
-          <label>Observacao <input name="observacao" maxlength="255" /></label>
+          <label>Ocorrencia (id) <input name="ocorrencia_id" type="number" min="1"></label>
+          <label>Observacao <input name="observacao" maxlength="255"></label>
         </div>
         <button type="submit">Abrir</button>
       </form>
 
-      <div class="cartao" id="manutencao-detalhe" hidden>
+      <div class="cartao" id="manutencao-detalhe" hidden="">
         <h2>Ordem <span id="manutencao-detalhe-id"></span></h2>
         <div class="grade">
           <label>Novo status
@@ -375,13 +374,13 @@
               <option value="mao_de_obra">mao de obra</option>
             </select>
           </label>
-          <label>Descricao <input id="item-descricao" maxlength="160" /></label>
-          <label>Preco <input id="item-preco" type="number" step="0.01" min="0" /></label>
+          <label>Descricao <input id="item-descricao" maxlength="160"></label>
+          <label>Preco <input id="item-preco" type="number" step="0.01" min="0"></label>
         </div>
         <button id="adicionar-item" type="button" data-acao="manutencao">Adicionar item</button>
         <h3>Anexos</h3>
         <div class="grade">
-          <label>Arquivos <input id="manutencao-arquivos" type="file" multiple /></label>
+          <label>Arquivos <input id="manutencao-arquivos" type="file" multiple=""></label>
         </div>
         <button id="enviar-anexos-manutencao" type="button" data-acao="manutencao">Enviar anexos</button>
         <ul id="lista-anexos-manutencao" class="registros"></ul>
@@ -390,17 +389,15 @@
   </main>
 
   <!-- guarda: evita erro se o app.js local ainda procurar o botao removido dos Registros -->
-  <span id="limpar-registros" hidden></span>
+  <span id="limpar-registros" hidden=""></span>
 
   <p id="carregando" class="carregando">Validando sessao...</p>
 
-  <footer class="assinatura">
-    <p>&copy; 2027 Mauricio Albano Leal &middot; Instagram <a href="https://www.instagram.com/omauricioleal_" target="_blank" rel="noopener noreferrer">@_omauricioleal</a></p>
-  </footer>
+  
 
   <noscript>Ative o JavaScript para usar a tela.</noscript>
   <script src="./painel.js"></script>
   <script src="./app.js"></script>
   <script src="./notificacoes.js"></script>
-</body>
-</html>
+
+</body></html>

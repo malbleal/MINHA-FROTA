@@ -25,6 +25,7 @@ class StatusMovimentacao(str, enum.Enum):
     EM_USO = "em_uso"
     ENCERRADA = "encerrada"
     CANCELADA = "cancelada"
+    RECUSADA = "recusada"
 
 
 class MomentoVistoria(str, enum.Enum):

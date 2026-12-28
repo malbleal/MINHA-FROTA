@@ -36,6 +36,8 @@ class MovimentacaoSaida(SchemaSaida):
     id: int
     veiculo_id: int
     motorista_id: int
+    motorista_nome: str | None = None
+    veiculo_placa: str | None = None
     usuario_solicitante_id: int
     usuario_portaria_id: int | None
     status: StatusMovimentacao

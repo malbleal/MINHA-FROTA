@@ -1,6 +1,7 @@
 """Regras de negocio da movimentacao do veiculo."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date, datetime, time, timezone
 
 from sqlalchemy import func, select
@@ -13,6 +14,7 @@ from app.models.enums import StatusMovimentacao, StatusVeiculo
 from app.models.motorista import Motorista
 from app.models.movimentacao import Movimentacao
 from app.models.usuario import Usuario
+from app.models.veiculo import Veiculo
 from app.repositories.motorista import MotoristaRepositorio
 from app.repositories.movimentacao import MovimentacaoRepositorio
 from app.repositories.veiculo import VeiculoRepositorio
@@ -206,6 +208,28 @@ class MovimentacaoServico:
         self.db.commit()
         return movimentacao
 
+    def recusar(self, movimentacao_id: int) -> Movimentacao:
+        """Recusa a reserva: o veiculo volta a ficar disponivel."""
+        movimentacao = self.movimentacoes.obter_para_atualizacao(movimentacao_id)
+        if movimentacao is None:
+            raise NaoEncontrado("Movimentacao nao encontrada.")
+        if movimentacao.status != StatusMovimentacao.RESERVADA:
+            raise Conflito(
+                f"Somente reserva pode ser recusada (status {movimentacao.status.value})."
+            )
+
+        veiculo = self.veiculos.obter_para_atualizacao(movimentacao.veiculo_id)
+        if veiculo is None:
+            raise NaoEncontrado("Veiculo nao encontrado.")
+
+        self.movimentacoes.atualizar(
+            movimentacao,
+            {"status": StatusMovimentacao.RECUSADA},
+        )
+        self.veiculos.atualizar(veiculo, {"status": StatusVeiculo.DISPONIVEL})
+        self.db.commit()
+        return movimentacao
+
     def anotar(
         self,
         movimentacao_id: int,
@@ -274,3 +298,51 @@ class MovimentacaoServico:
             fim=fim,
         )
         return itens, total
+
+    def rotular(self, movimentacoes: Sequence[Movimentacao] | Movimentacao) -> None:
+        """Anexa nomes de exibicao ao objeto: motorista (usuario vinculado) e placa.
+
+        Preenche atributos simples usados pelo schema de saida; nao altera colunas.
+        """
+        lista = (
+            [movimentacoes]
+            if isinstance(movimentacoes, Movimentacao)
+            else list(movimentacoes)
+        )
+        if not lista:
+            return
+        ids_motorista = {item.motorista_id for item in lista}
+        ids_veiculo = {item.veiculo_id for item in lista}
+
+        nomes: dict[int, str] = {}
+        if ids_motorista:
+            linhas = self.db.execute(
+                select(Motorista.id, Motorista.nome, Motorista.usuario_id)
+                .where(Motorista.id.in_(ids_motorista))
+            ).all()
+            ids_usuario = {linha.usuario_id for linha in linhas if linha.usuario_id}
+            usuarios: dict[int, str] = {}
+            if ids_usuario:
+                usuarios = dict(
+                    self.db.execute(
+                        select(Usuario.id, Usuario.nome).where(
+                            Usuario.id.in_(ids_usuario)
+                        )
+                    ).all()
+                )
+            nomes = {
+                linha.id: (usuarios.get(linha.usuario_id) or linha.nome)
+                for linha in linhas
+            }
+
+        placas: dict[int, str] = {}
+        if ids_veiculo:
+            placas = dict(
+                self.db.execute(
+                    select(Veiculo.id, Veiculo.placa).where(Veiculo.id.in_(ids_veiculo))
+                ).all()
+            )
+
+        for item in lista:
+            item.motorista_nome = nomes.get(item.motorista_id)
+            item.veiculo_placa = placas.get(item.veiculo_id)

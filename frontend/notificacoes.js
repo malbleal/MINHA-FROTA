@@ -29,6 +29,7 @@
   let tituloAlternado = false;
   let historico = [];
   let painel = null;
+  let permissaoPedida = false;
 
   function textoPlaca(veiculoId) {
     return placas[veiculoId] || `veiculo ${veiculoId}`;
@@ -83,16 +84,21 @@
 
   async function pedirPermissao() {
     if (!('Notification' in window)) return;
-    if (Notification.permission === 'default') {
-      const resultado = await Notification.requestPermission();
-      if (resultado === 'granted') {
-        registrarLocal('Notificacoes ativadas', 'Voce sera avisado quando chegar algo para o seu perfil.');
-      } else if (resultado === 'denied') {
-        registrarLocal('Notificacoes bloqueadas', 'Libere a permissao do site nas configuracoes do navegador.');
-      }
-    } else if (Notification.permission === 'denied') {
-      registrarLocal('Notificacoes bloqueadas', 'Libere a permissao do site nas configuracoes do navegador.');
+    if (Notification.permission !== 'default') return;
+    if (permissaoPedida) return;
+    permissaoPedida = true;
+    const resultado = await Notification.requestPermission();
+    if (resultado === 'granted') {
+      registrarLocal('Notificacoes ativadas', 'Voce sera avisado quando chegar algo para o seu perfil.');
     }
+  }
+
+  function avisoDePermissao() {
+    if (!('Notification' in window) || Notification.permission !== 'denied') return null;
+    return {
+      titulo: 'Notificacoes bloqueadas',
+      corpo: 'Libere a permissao do site nas configuracoes do navegador para receber avisos.',
+    };
   }
 
   function montarPainel() {
@@ -123,6 +129,9 @@
       '#mf-notif-painel .mf-notif-item-titulo{font-weight:600;margin:0 0 2px}',
       '#mf-notif-painel .mf-notif-item-corpo{margin:0 0 2px;color:#c9d4de}',
       '#mf-notif-painel .mf-notif-item-quando{margin:0;font-size:12px;color:#8b9bab}',
+      '#mf-notif-painel .mf-notif-aviso{margin:8px 2px;padding:8px 10px;border:1px solid rgba(250,204,21,0.45);',
+      'border-radius:8px;background:rgba(250,204,21,0.08);color:#fde047;font-size:13px}',
+      '@media (max-width:480px){#mf-notif-painel{left:10px;right:10px;width:auto;max-height:60vh;max-height:60dvh}}',
     ].join('');
     document.head.appendChild(estilo);
   }
@@ -148,6 +157,13 @@
     fechar.addEventListener('click', fecharPainel);
     topo.append(titulo, fechar);
     caixa.appendChild(topo);
+    const bloqueio = avisoDePermissao();
+    if (bloqueio) {
+      const faixa = document.createElement('p');
+      faixa.className = 'mf-notif-aviso';
+      faixa.textContent = bloqueio.titulo + ': ' + bloqueio.corpo;
+      caixa.appendChild(faixa);
+    }
     if (!historico.length) {
       const vazio = document.createElement('p');
       vazio.className = 'mf-notif-vazio';
@@ -181,8 +197,14 @@
     const botao = document.getElementById('mf-sino');
     if (botao) {
       const area = botao.getBoundingClientRect();
-      caixa.style.top = `${Math.max(8, Math.min(window.innerHeight - 90, area.bottom + 8))}px`;
-      caixa.style.right = `${Math.max(8, window.innerWidth - area.right)}px`;
+      caixa.style.top = `${Math.max(8, Math.min(window.innerHeight - 120, area.bottom + 8))}px`;
+      if (window.innerWidth <= 480) {
+        caixa.style.left = '10px';
+        caixa.style.right = '10px';
+      } else {
+        caixa.style.left = '';
+        caixa.style.right = `${Math.max(8, window.innerWidth - area.right)}px`;
+      }
     }
     caixa.hidden = false;
     document.addEventListener('click', aoClicarFora, true);
@@ -333,6 +355,9 @@
       }
       if (antesDe.status === 'reservada' && depois.status === 'cancelada') {
         avisar('Solicitacao cancelada', `Movimentacao #${id} - ${textoPlaca(depois.veiculo_id)}.`, `mf-mov-${id}`);
+      }
+      if (antesDe.status === 'reservada' && depois.status === 'recusada') {
+        avisar('Solicitacao recusada', `Movimentacao #${id} - ${textoPlaca(depois.veiculo_id)}. Fale com a portaria.`, `mf-mov-${id}`);
       }
     });
   }
