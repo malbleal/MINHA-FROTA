@@ -1407,7 +1407,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
     { valor: 'administrador', texto: 'Administrador' },
     { valor: 'gestor', texto: 'Gestor' },
     { valor: 'portaria', texto: 'Portaria' },
-    { valor: 'motorista', texto: 'Motorista' },
+    { valor: 'solicitante', texto: 'Solicitante' },
   ];
   const CATEGORIAS_CNH = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
 
@@ -1663,7 +1663,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
 
     const cartaoLista = elemento('div', 'cartao');
     cartaoLista.appendChild(elemento('h2', null, 'Usuarios'));
-    cartaoLista.appendChild(elemento('p', 'nota', 'O codigo de acesso tem oito digitos e e gerado pelo sistema. Os dados do motorista vinculado aparecem na lista para controle.'));
+    cartaoLista.appendChild(elemento('p', 'nota', 'O codigo de acesso tem oito digitos e e gerado pelo sistema. Os dados do solicitante vinculado aparecem na lista para controle.'));
 
     const filtros = elemento('div', 'grade');
     const filtroNome = entrada('search', '', { placeholder: 'Nome', id: 'filtro-usuario-nome' });
@@ -1702,11 +1702,11 @@ document.addEventListener('DOMContentLoaded', iniciar);
 
     const cartaoForm = elemento('div', 'cartao');
     cartaoForm.appendChild(elemento('h2', null, 'Novo usuario'));
-    cartaoForm.appendChild(elemento('p', 'nota', 'No perfil motorista, os dados da CNH sao obrigatorios: o motorista e criado e vinculado no mesmo cadastro.'));
+    cartaoForm.appendChild(elemento('p', 'nota', 'No perfil Solicitante, os dados da CNH sao obrigatorios: o solicitante e criado e vinculado no mesmo cadastro.'));
     const formulario = elemento('form');
     const grade = elemento('div', 'grade');
     const nomeNovo = entrada('text', '', { maxlength: '120', required: 'required' });
-    const perfilNovo = selecao(PERFIS, 'motorista');
+    const perfilNovo = selecao(PERFIS, 'solicitante');
     grade.append(
       rotuloCampo('Nome', nomeNovo),
       rotuloCampo('Perfil', perfilNovo)
@@ -1735,7 +1735,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
     painel.appendChild(cartaoForm);
 
     const alternarDadosMotorista = () => {
-      blocoMotorista.hidden = perfilNovo.value !== 'motorista';
+      blocoMotorista.hidden = perfilNovo.value !== 'solicitante';
     };
     perfilNovo.addEventListener('change', alternarDadosMotorista);
     alternarDadosMotorista();
@@ -1748,7 +1748,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
         avisarErro('Informe o nome.');
         return;
       }
-      if (corpoRequisicao.perfil === 'motorista') {
+      if (corpoRequisicao.perfil === 'solicitante') {
         const valores = {
           nome: corpoRequisicao.nome,
           cpf: cpfNovo.value.trim(),
@@ -1767,7 +1767,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
       try {
         await requisitar('POST', '/usuarios', corpoRequisicao);
         formulario.reset();
-        perfilNovo.value = 'motorista';
+        perfilNovo.value = 'solicitante';
         alternarDadosMotorista();
         await carregarUsuarios(1);
       } catch (erro) {
