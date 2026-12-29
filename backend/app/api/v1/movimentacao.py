@@ -80,20 +80,17 @@ def listar_movimentacoes(
 ) -> Pagina[MovimentacaoSaida]:
     """Lista as movimentacoes com filtros e paginacao.
 
-    O solicitante ve somente as proprias solicitacoes e viagens em andamento.
+    O solicitante ve as proprias solicitacoes, incluindo entregues, recusadas e canceladas.
     """
     servico = MovimentacaoServico(db)
-    somente_abertas = False
     usuario_solicitante_id = None
     if usuario.perfil == PerfilUsuario.SOLICITANTE:
         usuario_solicitante_id = usuario.id
-        somente_abertas = situacao is None
     itens, total = servico.listar(
         veiculo_id=veiculo_id,
         motorista_id=motorista_id,
         usuario_solicitante_id=usuario_solicitante_id,
         status=situacao,
-        somente_abertas=somente_abertas,
         atrasada=atrasada,
         inicio=inicio,
         fim=fim,

@@ -595,6 +595,7 @@ async function carregarMovimentacoes(pagina = 1) {
   estado.movimentacoes.total = dados.total;
   renderMovimentacoes();
   renderPaginacao('movimentacoes', carregarMovimentacoes);
+  carregarDestaqueMovimentacoes().catch((erro) => avisarErro(erro.message));
 }
 
 function acoesMovimentacao(movimentacao) {
@@ -782,6 +783,49 @@ function renderMovimentacoes() {
       movimentacao.hodometro_retorno === null ? '-' : movimentacao.hodometro_retorno,
       movimentacao.atrasada ? 'sim' : 'nao',
       acoes,
+    ]));
+  });
+}
+
+const STATUS_DESTAQUE = ['pendente', 'aprovada', 'ativo', 'aguardando_entrega'];
+
+async function carregarDestaqueMovimentacoes() {
+  const cartao = $('#destaque-movimentacoes');
+  const corpo = $('#corpo-destaque-mov');
+  const contagem = $('#destaque-mov-contagem');
+  if (!cartao || !corpo) return;
+  const respostas = await Promise.all(
+    STATUS_DESTAQUE.map((situacao) =>
+      requisitar('GET', '/movimentacoes?status=' + situacao + '&pagina=1&tamanho=100').catch(() => null)
+    )
+  );
+  const itens = respostas.filter(Boolean).flatMap((dados) => (dados && dados.itens) || []);
+  itens.sort((a, b) => b.id - a.id);
+  cartao.hidden = itens.length === 0;
+  if (!itens.length) {
+    if (contagem) contagem.innerHTML = '';
+    corpo.innerHTML = '';
+    return;
+  }
+  if (contagem) {
+    contagem.innerHTML = '';
+    STATUS_DESTAQUE.forEach((situacao) => {
+      const qtd = itens.filter((item) => item.status === situacao).length;
+      if (!qtd) return;
+      const pildora = document.createElement('span');
+      pildora.className = 'destaque-item ' + situacao;
+      pildora.textContent = qtd + ' ' + situacao.replace(/_/g, ' ');
+      contagem.appendChild(pildora);
+    });
+  }
+  corpo.innerHTML = '';
+  itens.forEach((movimentacao) => {
+    corpo.appendChild(linha([
+      movimentacao.id,
+      movimentacao.veiculo_placa || movimentacao.veiculo_id,
+      movimentacao.motorista_nome || movimentacao.motorista_id,
+      selo(movimentacao.status),
+      dataHora(movimentacao.solicitada_em)
     ]));
   });
 }

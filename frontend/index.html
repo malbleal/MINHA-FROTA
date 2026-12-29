@@ -106,6 +106,17 @@
     </section>
 
     <section class="painel" id="aba-movimentacoes">
+      <div class="cartao destaque-mov" id="destaque-movimentacoes" hidden>
+        <h2>Em andamento agora</h2>
+        <p class="nota">Pendentes, aprovadas, ativas e aguardando a portaria.</p>
+        <div class="destaque-contagem" id="destaque-mov-contagem"></div>
+        <table class="tabela">
+          <thead>
+            <tr><th>ID</th><th>Veiculo</th><th>Solicitante</th><th>Status</th><th>Solicitada</th></tr>
+          </thead>
+          <tbody id="corpo-destaque-mov"></tbody>
+        </table>
+      </div>
       <form class="cartao" id="form-movimentacao" data-acao="solicitar">
         <h2>Solicitar veiculo</h2>
         <p class="nota">A solicitacao fica pendente; a portaria aprova e a viagem comeca com o hodometro inicial.</p>

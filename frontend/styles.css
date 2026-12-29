@@ -593,3 +593,30 @@ td.acoes button { padding: 0.25rem 0.5rem; font-size: 0.78rem; min-height: 30px;
   padding-left: 18px;
   font-size: 0.85rem;
 }
+/* Destaque de movimentacoes abertas (todos os perfis) */
+.selo.pendente, .selo.aprovada { color: var(--alerta); border-color: var(--alerta); }
+.selo.ativo { color: var(--acento); border-color: var(--acento); }
+.selo.aguardando_entrega, .selo.entregue { color: var(--ok); border-color: var(--ok); }
+.selo.recusada { color: var(--erro); border-color: var(--erro); }
+.destaque-mov {
+  border: 1px solid var(--acento);
+  box-shadow: 0 6px 20px rgba(61, 139, 253, 0.18);
+  background: linear-gradient(180deg, rgba(61, 139, 253, 0.10), rgba(61, 139, 253, 0.02));
+}
+.destaque-mov[hidden] { display: none; }
+.destaque-contagem { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+.destaque-item {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--borda);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.destaque-item.pendente, .destaque-item.aprovada { color: var(--alerta); border-color: var(--alerta); }
+.destaque-item.ativo { color: var(--acento); border-color: var(--acento); }
+.destaque-item.aguardando_entrega { color: var(--ok); border-color: var(--ok); }
+/* Cores ajustadas: entregue verde, recusada roxa, solicitante azul */
+.selo.entregue { color: var(--ok); border-color: var(--ok); }
+.selo.recusada { color: #a855f7; border-color: #a855f7; }
+.selo.solicitante { color: #7ee787; border-color: #7ee787; }
