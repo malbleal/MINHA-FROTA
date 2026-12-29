@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import Sessao, UsuarioAtual, exigir_perfis
+from app.core.errors import RegraNegada
 from app.models.enums import PerfilUsuario, StatusMovimentacao
 from app.models.usuario import Usuario
 from app.schemas.base import SchemaSaida
@@ -235,3 +236,28 @@ def anotar_movimentacao(
         usuario_id=portaria.id,
     )
     return AnotacaoSaida.model_validate(anotacao)
+
+
+@router.get(
+    "/{movimentacao_id}/anotacoes",
+    response_model=list[AnotacaoSaida],
+)
+def listar_anotacoes_movimentacao(
+    movimentacao_id: int,
+    db: Sessao,
+    usuario: UsuarioAtual,
+) -> list[AnotacaoSaida]:
+    """Lista as anotacoes da movimentacao; solicitante ve somente as proprias."""
+    servico = MovimentacaoServico(db)
+    movimentacao = servico.obter(movimentacao_id)
+    if (
+        usuario.perfil not in (
+            PerfilUsuario.ADMINISTRADOR,
+            PerfilUsuario.GESTOR,
+            PerfilUsuario.PORTARIA,
+        )
+        and movimentacao.usuario_solicitante_id != usuario.id
+    ):
+        raise RegraNegada("Somente o solicitante da movimentacao pode ve-la.")
+    anotacoes = servico.listar_anotacoes(movimentacao_id)
+    return [AnotacaoSaida.model_validate(anotacao) for anotacao in anotacoes]

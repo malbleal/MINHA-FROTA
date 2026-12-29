@@ -341,6 +341,27 @@ class MovimentacaoServico:
         self.db.commit()
         return anotacao
 
+    def listar_anotacoes(self, movimentacao_id: int) -> list[AnotacaoMovimentacao]:
+        """Anotacoes da movimentacao, mais antigas primeiro, com nome do autor."""
+        anotacoes = list(
+            self.db.execute(
+                select(AnotacaoMovimentacao)
+                .where(AnotacaoMovimentacao.movimentacao_id == movimentacao_id)
+                .order_by(AnotacaoMovimentacao.criado_em)
+            ).scalars()
+        )
+        ids_usuario = {a.usuario_id for a in anotacoes if a.usuario_id}
+        nomes: dict[int, str] = {}
+        if ids_usuario:
+            nomes = dict(
+                self.db.execute(
+                    select(Usuario.id, Usuario.nome).where(Usuario.id.in_(ids_usuario))
+                ).all()
+            )
+        for anotacao in anotacoes:
+            anotacao.usuario_nome = nomes.get(anotacao.usuario_id)
+        return anotacoes
+
     def marcar_atrasadas(self, referencia: datetime | None = None) -> int:
         """Marca como atrasadas as movimentacoes abertas apos as 22h."""
         agora = referencia if referencia is not None else datetime.now(timezone.utc)
@@ -449,7 +470,20 @@ class MovimentacaoServico:
                 linha.id: f"{linha.marca} {linha.modelo}" for linha in linhas_veiculo
             }
 
+        com_anotacao: set[int] = set()
+        if lista:
+            com_anotacao = set(
+                self.db.execute(
+                    select(AnotacaoMovimentacao.movimentacao_id).where(
+                        AnotacaoMovimentacao.movimentacao_id.in_(
+                            {item.id for item in lista}
+                        )
+                    )
+                ).scalars()
+            )
+
         for item in lista:
             item.motorista_nome = nomes.get(item.motorista_id)
             item.veiculo_placa = placas.get(item.veiculo_id)
             item.veiculo_marca_modelo = modelos.get(item.veiculo_id)
+            item.tem_anotacao = item.id in com_anotacao

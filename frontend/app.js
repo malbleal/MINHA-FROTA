@@ -5,6 +5,7 @@ const CHAVE_CODIGO = 'mf.codigo';
 const PODE = {
   criarVeiculo: ['administrador', 'gestor'],
   inativarVeiculo: ['administrador', 'gestor'],
+  historicoVeiculo: ['administrador', 'gestor', 'portaria'],
   solicitar: ['solicitante'],
   aprovar: ['portaria'],
   recusar: ['portaria'],
@@ -13,6 +14,7 @@ const PODE = {
   confirmarEntrega: ['portaria'],
   cancelar: ['solicitante', 'portaria'],
   anotar: ['portaria'],
+  verAnotacao: ['administrador', 'gestor', 'portaria', 'solicitante'],
   marcarAtrasadas: ['portaria'],
   vistoriar: ['administrador', 'portaria'],
   abastecer: ['administrador', 'solicitante'],
@@ -491,6 +493,7 @@ function renderVeiculos() {
       },
       {
         rotulo: 'Historico',
+        acao: 'historicoVeiculo',
         aoClicar: () => abrirHistoricoHodometro(veiculo),
       },
       {
@@ -738,6 +741,15 @@ function acoesMovimentacao(movimentacao) {
       },
     ];
   }
+  if (movimentacao.tem_anotacao) {
+    return [
+      {
+        rotulo: 'Anotacao',
+        acao: 'verAnotacao',
+        aoClicar: () => abrirAnotacoes(movimentacao),
+      },
+    ];
+  }
   if (movimentacao.status === 'recusada') {
     return [
       {
@@ -745,15 +757,16 @@ function acoesMovimentacao(movimentacao) {
         acao: 'anotar',
         aoClicar: async () => {
           const valor = await abrirModal({
-            titulo: 'Anotacao da portaria',
+            titulo: 'Motivo da recusa',
             texto: `Movimentacao #${movimentacao.id}`,
-            rotulo: 'Texto da anotacao',
+            rotulo: 'Motivo da recusa',
             confirmar: 'Anotar',
-            validar: (bruto) => (bruto.trim() ? '' : 'Escreva a anotacao.'),
+            validar: (bruto) => (bruto.trim() ? '' : 'Escreva o motivo da recusa.'),
           });
           if (valor === null) return;
           try {
             await requisitar('POST', `/movimentacoes/${movimentacao.id}/anotacoes`, { texto: valor.trim() });
+            await carregarMovimentacoes(estado.movimentacoes.pagina);
           } catch (erro) {
             avisarErro(erro.message);
           }
@@ -762,6 +775,52 @@ function acoesMovimentacao(movimentacao) {
     ];
   }
   return [];
+}
+
+async function abrirAnotacoes(movimentacao) {
+  const dialogo = document.createElement('dialog');
+  dialogo.className = 'modal';
+  dialogo.innerHTML = [
+    '<div class="modal-cartao">',
+    `<h2 class="modal-titulo">Anotacao - movimentacao #${movimentacao.id}</h2>`,
+    '<p class="modal-texto">Motivo registrado pela portaria.</p>',
+    '<div class="modal-historico"></div>',
+    '<div class="modal-acoes"><button type="button" class="secundario modal-cancelar">Fechar</button></div>',
+    '</div>',
+  ].join('');
+  document.body.appendChild(dialogo);
+
+  const fechar = () => dialogo.remove();
+  $('.modal-cancelar', dialogo).addEventListener('click', fechar);
+  dialogo.addEventListener('cancel', (evento) => {
+    evento.preventDefault();
+    fechar();
+  });
+  dialogo.addEventListener('click', (evento) => {
+    if (evento.target === dialogo) fechar();
+  });
+  dialogo.showModal();
+
+  const alvo = $('.modal-historico', dialogo);
+  alvo.style.cssText = 'max-height:50vh;overflow:auto;';
+  alvo.textContent = 'Carregando...';
+
+  try {
+    const anotacoes = await requisitar('GET', `/movimentacoes/${movimentacao.id}/anotacoes`);
+    alvo.innerHTML = '';
+    if (!anotacoes.length) {
+      alvo.textContent = 'Nenhuma anotacao registrada.';
+    }
+    anotacoes.forEach((anotacao) => {
+      const item = document.createElement('p');
+      item.className = 'modal-texto';
+      item.textContent = `[${dataHora(anotacao.criado_em)}] ${anotacao.usuario_nome || 'Portaria'}: ${anotacao.texto}`;
+      alvo.appendChild(item);
+    });
+  } catch (erro) {
+    alvo.textContent = '';
+    avisarErro(erro.message);
+  }
 }
 
 function renderMovimentacoes() {

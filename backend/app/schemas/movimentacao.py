@@ -48,6 +48,7 @@ class MovimentacaoSaida(SchemaSaida):
     hodometro_saida: int | None
     hodometro_retorno: int | None
     atrasada: bool
+    tem_anotacao: bool = False
     criado_em: datetime
     atualizado_em: datetime
 
@@ -60,5 +61,6 @@ class AnotacaoSaida(SchemaSaida):
     id: int
     movimentacao_id: int
     usuario_id: int | None
+    usuario_nome: str | None = None
     texto: str
     criado_em: datetime
