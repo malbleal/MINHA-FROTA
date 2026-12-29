@@ -372,6 +372,20 @@
         ]) + '</tr>';
       }).join('');
     }
+
+    const hodometro = $('#corpo-hodometro');
+    if (!dados.hodometro_por_veiculo || !dados.hodometro_por_veiculo.length) {
+      hodometro.innerHTML = '<tr><td colspan="4">nenhum veiculo ativo</td></tr>';
+    } else {
+      hodometro.innerHTML = dados.hodometro_por_veiculo.map(function (item) {
+        return '<tr>' + celulas([
+          item.veiculo_id,
+          item.placa,
+          item.modelo,
+          inteiro(item.hodometro_atual),
+        ]) + '</tr>';
+      }).join('');
+    }
   }
 
   function render(dados) {

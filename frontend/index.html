@@ -112,11 +112,13 @@
           <label>Status
             <select id="filtro-movimentacao-status">
               <option value="">todos</option>
-              <option value="reservada">reservada</option>
-              <option value="em_uso">em uso</option>
-              <option value="encerrada">encerrada</option>
-              <option value="cancelada">cancelada</option>
+              <option value="pendente">pendente</option>
+              <option value="aprovada">aprovada</option>
+              <option value="ativo">ativo</option>
+              <option value="aguardando_entrega">aguardando entrega</option>
+              <option value="entregue">entregue</option>
               <option value="recusada">recusada</option>
+              <option value="cancelada">cancelada</option>
             </select>
           </label>
           <label>Atrasada
@@ -131,7 +133,7 @@
         <button id="marcar-atrasadas" type="button" class="secundario" data-acao="marcarAtrasadas">Marcar atrasadas</button>
         <table class="tabela">
           <thead>
-            <tr><th>ID</th><th>Veiculo</th><th>Motorista</th><th>Status</th><th>Solicitada</th><th>Saida</th><th>Retorno</th><th>Atrasada</th><th>Acoes</th></tr>
+            <tr><th>ID</th><th>Veiculo</th><th>Solicitante</th><th>Status</th><th>Solicitada</th><th>Saida</th><th>Retorno</th><th>Atrasada</th><th>Acoes</th></tr>
           </thead>
           <tbody id="corpo-movimentacoes"></tbody>
         </table>
@@ -140,7 +142,7 @@
 
       <form class="cartao" id="form-movimentacao" data-acao="solicitar">
         <h2>Solicitar veiculo</h2>
-        <p class="nota">A reserva e feita no ato do pedido; a portaria libera a saida.</p>
+        <p class="nota">A solicitacao fica pendente; a portaria aprova e a viagem comeca com o hodometro inicial.</p>
         <div class="grade">
           <label>Veiculo
             <select name="veiculo_id" data-select-veiculo="" required=""></select>
@@ -221,7 +223,7 @@
 
       <form class="cartao" id="form-abastecimento" data-acao="abastecer">
         <h2>Novo abastecimento</h2>
-        <p class="nota">So vale com movimentacao aberta do motorista da sessao. A foto do comprovante e obrigatoria.</p>
+        <p class="nota">So vale com viagem ativa do solicitante da sessao. A foto do comprovante e obrigatoria.</p>
         <div class="grade">
           <label>Litros <input name="litros" type="number" step="0.001" min="0.001" required=""></label>
           <label>Valor total <input name="valor_total" type="number" step="0.01" min="0.01" required=""></label>

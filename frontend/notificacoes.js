@@ -309,23 +309,25 @@
     }
   }
 
-  async function coletarFoto() {
+async function coletarFoto() {
     if (PERFIS_EQUIPE.includes(sessao.perfil)) {
-      const dados = await chamar('GET', '/movimentacoes?status=reservada&pagina=1&tamanho=100');
-      if (!dados) return null;
+      const pendentes = await chamar('GET', '/movimentacoes?status=pendente&pagina=1&tamanho=100');
+      const devolvidos = await chamar('GET', '/movimentacoes?status=aguardando_entrega&pagina=1&tamanho=100');
+      if (!pendentes || !devolvidos) return null;
       return {
         tipo: 'equipe',
-        reservadas: dados.itens.map((m) => ({ id: m.id, veiculo_id: m.veiculo_id })),
+        pendentes: pendentes.itens.map((m) => ({ id: m.id, veiculo_id: m.veiculo_id })),
+        aguardando: devolvidos.itens.map((m) => ({ id: m.id, veiculo_id: m.veiculo_id })),
       };
     }
-    if (sessao.perfil === 'motorista' && sessao.motorista_id) {
+    if (sessao.perfil === 'solicitante' && sessao.motorista_id) {
       const dados = await chamar('GET', `/movimentacoes?motorista_id=${sessao.motorista_id}&pagina=1&tamanho=100`);
       if (!dados) return null;
       const movs = {};
       dados.itens.forEach((m) => {
         movs[m.id] = { status: m.status, veiculo_id: m.veiculo_id };
       });
-      return { tipo: 'motorista', movs };
+      return { tipo: 'solicitante', movs };
     }
     return null;
   }
@@ -333,15 +335,22 @@
   function comparar(antes, agora) {
     if (antes.tipo !== agora.tipo) return;
     if (agora.tipo === 'equipe') {
-      const conhecidas = new Set(
-        (antes.reservadas || []).map((item) => (item && typeof item === 'object' ? item.id : item))
-      );
-      agora.reservadas.forEach((item) => {
-        if (conhecidas.has(item.id)) return;
+      const conhecidasP = new Set((antes.pendentes || []).map((item) => item.id));
+      agora.pendentes.forEach((item) => {
+        if (conhecidasP.has(item.id)) return;
         avisar(
           'Nova solicitacao de veiculo',
-          `Movimentacao #${item.id} - ${textoPlaca(item.veiculo_id)} aguardando liberacao da portaria.`,
+          `Movimentacao #${item.id} - ${textoPlaca(item.veiculo_id)} aguardando aprovacao da portaria.`,
           `mf-sol-${item.id}`
+        );
+      });
+      const conhecidasA = new Set((antes.aguardando || []).map((item) => item.id));
+      agora.aguardando.forEach((item) => {
+        if (conhecidasA.has(item.id)) return;
+        avisar(
+          'Veiculo devolvido',
+          `Movimentacao #${item.id} - ${textoPlaca(item.veiculo_id)} aguardando conferencia da portaria.`,
+          `mf-dev-${item.id}`
         );
       });
       return;
@@ -350,15 +359,32 @@
       const antesDe = (antes.movs || {})[id];
       const depois = agora.movs[id];
       if (!antesDe || typeof antesDe !== 'object' || antesDe.status === depois.status) return;
-      if (antesDe.status === 'reservada' && depois.status === 'em_uso') {
-        avisar('Saida liberada', `Movimentacao #${id} - ${textoPlaca(depois.veiculo_id)}. Retire no patio.`, `mf-mov-${id}`);
+      const placa = textoPlaca(depois.veiculo_id);
+      if (antesDe.status === 'pendente' && depois.status === 'aprovada') {
+        avisar('Solicitacao aprovada', `Movimentacao #${id} - ${placa}. Registre o hodometro inicial para iniciar a viagem.`, `mf-mov-${id}`);
       }
-      if (antesDe.status === 'reservada' && depois.status === 'cancelada') {
-        avisar('Solicitacao cancelada', `Movimentacao #${id} - ${textoPlaca(depois.veiculo_id)}.`, `mf-mov-${id}`);
+      if (antesDe.status === 'aprovada' && depois.status === 'ativo') {
+        avisar('Viagem iniciada', `Movimentacao #${id} - ${placa}.`, `mf-mov-${id}`);
       }
-      if (antesDe.status === 'reservada' && depois.status === 'recusada') {
-        avisar('Solicitacao recusada', `Movimentacao #${id} - ${textoPlaca(depois.veiculo_id)}. Fale com a portaria.`, `mf-mov-${id}`);
+      if (antesDe.status === 'ativo' && depois.status === 'aguardando_entrega') {
+        avisar('Retorno registrado', `Movimentacao #${id} - ${placa}. Aguardando a conferencia da portaria.`, `mf-mov-${id}`);
       }
+    });
+    Object.keys(antes.movs || {}).forEach((id) => {
+      if (agora.movs[id]) return;
+      chamar('GET', `/movimentacoes/${id}`).then((mov) => {
+        if (!mov) return;
+        const placa = textoPlaca(mov.veiculo_id);
+        if (mov.status === 'recusada') {
+          avisar('Solicitacao recusada', `Movimentacao #${id} - ${placa}. Fale com a portaria.`, `mf-mov-${id}`);
+        }
+        if (mov.status === 'cancelada') {
+          avisar('Solicitacao cancelada', `Movimentacao #${id} - ${placa}.`, `mf-mov-${id}`);
+        }
+        if (mov.status === 'entregue') {
+          avisar('Entrega confirmada', `Movimentacao #${id} - ${placa}. A portaria recebeu o veiculo.`, `mf-mov-${id}`);
+        }
+      }).catch(() => {});
     });
   }
 

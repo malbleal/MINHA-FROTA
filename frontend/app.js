@@ -5,19 +5,21 @@ const CHAVE_CODIGO = 'mf.codigo';
 const PODE = {
   criarVeiculo: ['administrador', 'gestor'],
   inativarVeiculo: ['administrador', 'gestor'],
-  solicitar: ['administrador', 'motorista'],
-  liberar: ['administrador', 'portaria'],
-  recusar: ['administrador', 'portaria'],
-  encerrar: ['administrador', 'portaria'],
-  cancelar: ['administrador', 'motorista', 'portaria'],
-  anotar: ['administrador', 'portaria'],
-  marcarAtrasadas: ['administrador', 'portaria'],
-  vistoriar: ['administrador', 'motorista', 'portaria'],
-  abastecer: ['administrador', 'motorista'],
-  registrarOcorrencia: ['administrador', 'motorista'],
+  solicitar: ['solicitante'],
+  aprovar: ['portaria'],
+  recusar: ['portaria'],
+  iniciarViagem: ['solicitante'],
+  encerrarViagem: ['solicitante'],
+  confirmarEntrega: ['portaria'],
+  cancelar: ['solicitante', 'portaria'],
+  anotar: ['portaria'],
+  marcarAtrasadas: ['portaria'],
+  vistoriar: ['administrador', 'portaria'],
+  abastecer: ['administrador', 'solicitante'],
+  registrarOcorrencia: ['administrador', 'solicitante'],
   vincularOcorrencia: ['administrador', 'portaria'],
   statusOcorrencia: ['administrador', 'portaria'],
-  anexoOcorrencia: ['administrador', 'motorista'],
+  anexoOcorrencia: ['administrador', 'solicitante'],
   manutencao: ['administrador', 'gestor'],
 };
 
@@ -25,7 +27,7 @@ const ABAS_POR_PERFIL = {
   administrador: ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'],
   gestor: ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'],
   portaria: ['veiculos', 'movimentacoes', 'vistorias'],
-  motorista: ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias'],
+  solicitante: ['veiculos', 'movimentacoes', 'abastecimentos', 'ocorrencias'],
 };
 
 const ABAS_FIXAS = ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'];
@@ -488,6 +490,10 @@ function renderVeiculos() {
         },
       },
       {
+        rotulo: 'Historico',
+        aoClicar: () => abrirHistoricoHodometro(veiculo),
+      },
+      {
         rotulo: 'Inativar',
         acao: 'inativarVeiculo',
         aoClicar: async () => {
@@ -520,6 +526,63 @@ function renderVeiculos() {
   });
 }
 
+async function abrirHistoricoHodometro(veiculo) {
+  const dialogo = document.createElement('dialog');
+  dialogo.className = 'modal';
+  dialogo.innerHTML = [
+    '<div class="modal-cartao">',
+    `<h2 class="modal-titulo">Hodometro de ${veiculo.placa}</h2>`,
+    '<p class="modal-texto"></p>',
+    '<div class="modal-historico"></div>',
+    '<div class="modal-acoes"><button type="button" class="secundario modal-cancelar">Fechar</button></div>',
+    '</div>',
+  ].join('');
+  document.body.appendChild(dialogo);
+
+  const fechar = () => dialogo.remove();
+  $('.modal-cancelar', dialogo).addEventListener('click', fechar);
+  dialogo.addEventListener('cancel', (evento) => {
+    evento.preventDefault();
+    fechar();
+  });
+  dialogo.addEventListener('click', (evento) => {
+    if (evento.target === dialogo) fechar();
+  });
+  dialogo.showModal();
+
+  const alvo = $('.modal-historico', dialogo);
+  alvo.style.cssText = 'max-height:50vh;overflow:auto;';
+  alvo.textContent = 'Carregando...';
+
+  try {
+    const dados = await requisitar('GET', `/veiculos/${veiculo.id}/hodometro`);
+    $('.modal-texto', dialogo).textContent = `Hodometro atual: ${dados.hodometro_atual} km`;
+    const ROTULO_ORIGEM = { saida: 'Saida', retorno: 'Retorno', abastecimento: 'Abastecimento', ajuste: 'Ajuste', cadastro: 'Cadastro' };
+    const tabela = document.createElement('table');
+    tabela.className = 'tabela';
+    tabela.innerHTML = '<thead><tr><th>Quando</th><th>Origem</th><th>Km</th><th>Referencia</th></tr></thead>';
+    const corpo = document.createElement('tbody');
+    if (!dados.leituras.length) {
+      corpo.appendChild(linha(['-', 'nenhuma leitura', '-', '-']));
+    } else {
+      dados.leituras.forEach((leitura) => {
+        corpo.appendChild(linha([
+          dataHora(leitura.momento),
+          ROTULO_ORIGEM[leitura.origem] || leitura.origem,
+          leitura.valor,
+          `#${leitura.referencia_id}`,
+        ]));
+      });
+    }
+    tabela.appendChild(corpo);
+    alvo.innerHTML = '';
+    alvo.appendChild(tabela);
+  } catch (erro) {
+    alvo.textContent = '';
+    avisarErro(erro.message);
+  }
+}
+
 async function carregarMovimentacoes(pagina = 1) {
   const filtros = new URLSearchParams({ pagina: String(pagina), tamanho: String(estado.movimentacoes.tamanho) });
   const status = $('#filtro-movimentacao-status').value;
@@ -535,22 +598,21 @@ async function carregarMovimentacoes(pagina = 1) {
 }
 
 function acoesMovimentacao(movimentacao) {
-  if (movimentacao.status === 'reservada') {
+  if (movimentacao.status === 'pendente') {
     const botoes = [
       {
-        rotulo: 'Liberar',
-        acao: 'liberar',
+        rotulo: 'Aprovar',
+        acao: 'aprovar',
         aoClicar: async () => {
-          const valor = await abrirModal({
-            titulo: `Liberar movimentacao #${movimentacao.id}`,
-            rotulo: 'Hodometro de saida (km)',
-            tipo: 'number',
-            confirmar: 'Liberar',
-            validar: validarInteiro,
+          const confirmado = await abrirModal({
+            titulo: 'Aprovar solicitacao',
+            texto: `Aprovar o pedido #${movimentacao.id} do veiculo ${movimentacao.veiculo_placa || movimentacao.veiculo_id}? O veiculo fica vinculado ao solicitante.`,
+            confirmar: 'Aprovar',
+            cancelar: 'Voltar',
           });
-          if (valor === null) return;
+          if (confirmado === null) return;
           try {
-            await requisitar('POST', `/movimentacoes/${movimentacao.id}/liberar`, { hodometro_saida: Number(valor) });
+            await requisitar('POST', `/movimentacoes/${movimentacao.id}/aprovar`);
             await carregarMovimentacoes(estado.movimentacoes.pagina);
             await carregarVeiculos(estado.veiculos.pagina);
           } catch (erro) {
@@ -564,7 +626,7 @@ function acoesMovimentacao(movimentacao) {
         aoClicar: async () => {
           const confirmado = await abrirModal({
             titulo: 'Recusar solicitacao',
-            texto: `Recusar a solicitacao #${movimentacao.id}? O veiculo volta a ficar disponivel.`,
+            texto: `Recusar a solicitacao #${movimentacao.id}? O veiculo segue disponivel para outras solicitacoes.`,
             confirmar: 'Recusar',
             cancelar: 'Voltar',
           });
@@ -572,29 +634,27 @@ function acoesMovimentacao(movimentacao) {
           try {
             await requisitar('POST', `/movimentacoes/${movimentacao.id}/recusar`);
             await carregarMovimentacoes(estado.movimentacoes.pagina);
-            await carregarVeiculos(estado.veiculos.pagina);
           } catch (erro) {
             avisarErro(erro.message);
           }
         },
       },
     ];
-    if (estado.sessao && estado.sessao.perfil === 'motorista') {
+    if (estado.sessao && estado.sessao.perfil === 'solicitante') {
       botoes.push({
         rotulo: 'Cancelar',
         acao: 'cancelar',
         aoClicar: async () => {
           const confirmado = await abrirModal({
-            titulo: 'Cancelar movimentacao',
-            texto: `Cancelar a movimentacao ${movimentacao.id}?`,
-            confirmar: 'Cancelar movimentacao',
+            titulo: 'Cancelar solicitacao',
+            texto: `Cancelar a solicitacao ${movimentacao.id}?`,
+            confirmar: 'Cancelar solicitacao',
             cancelar: 'Voltar',
           });
           if (confirmado === null) return;
           try {
             await requisitar('POST', `/movimentacoes/${movimentacao.id}/cancelar`);
             await carregarMovimentacoes(estado.movimentacoes.pagina);
-            await carregarVeiculos(estado.veiculos.pagina);
           } catch (erro) {
             avisarErro(erro.message);
           }
@@ -603,22 +663,71 @@ function acoesMovimentacao(movimentacao) {
     }
     return botoes;
   }
-  if (movimentacao.status === 'em_uso') {
+  if (movimentacao.status === 'aprovada') {
     return [
       {
-        rotulo: 'Retorno',
-        acao: 'encerrar',
+        rotulo: 'Hodometro inicial',
+        acao: 'iniciarViagem',
         aoClicar: async () => {
           const valor = await abrirModal({
-            titulo: `Retorno do veiculo - movimentacao #${movimentacao.id}`,
-            rotulo: 'Hodometro de retorno (km)',
+            titulo: `Iniciar viagem - movimentacao #${movimentacao.id}`,
+            rotulo: 'Hodometro inicial (km atual do veiculo)',
             tipo: 'number',
-            confirmar: 'Registrar retorno',
+            confirmar: 'Iniciar viagem',
+            validar: validarInteiro,
+          });
+          if (valor === null) return;
+          try {
+            await requisitar('POST', `/movimentacoes/${movimentacao.id}/iniciar`, { hodometro_inicial: Number(valor) });
+            await carregarMovimentacoes(estado.movimentacoes.pagina);
+            await carregarVeiculos(estado.veiculos.pagina);
+          } catch (erro) {
+            avisarErro(erro.message);
+          }
+        },
+      },
+    ];
+  }
+  if (movimentacao.status === 'ativo') {
+    return [
+      {
+        rotulo: 'Encerrar',
+        acao: 'encerrarViagem',
+        aoClicar: async () => {
+          const valor = await abrirModal({
+            titulo: `Encerrar viagem - movimentacao #${movimentacao.id}`,
+            rotulo: 'Hodometro final (km na devolucao)',
+            tipo: 'number',
+            confirmar: 'Encerrar viagem',
             validar: validarInteiro,
           });
           if (valor === null) return;
           try {
             await requisitar('POST', `/movimentacoes/${movimentacao.id}/encerrar`, { hodometro_retorno: Number(valor) });
+            await carregarMovimentacoes(estado.movimentacoes.pagina);
+            await carregarVeiculos(estado.veiculos.pagina);
+          } catch (erro) {
+            avisarErro(erro.message);
+          }
+        },
+      },
+    ];
+  }
+  if (movimentacao.status === 'aguardando_entrega') {
+    return [
+      {
+        rotulo: 'Entregue',
+        acao: 'confirmarEntrega',
+        aoClicar: async () => {
+          const confirmado = await abrirModal({
+            titulo: 'Confirmar entrega',
+            texto: `Confirmar a entrega do veiculo ${movimentacao.veiculo_placa || movimentacao.veiculo_id} na portaria? Ele volta a ficar disponivel.`,
+            confirmar: 'Entregue',
+            cancelar: 'Voltar',
+          });
+          if (confirmado === null) return;
+          try {
+            await requisitar('POST', `/movimentacoes/${movimentacao.id}/confirmar-entrega`);
             await carregarMovimentacoes(estado.movimentacoes.pagina);
             await carregarVeiculos(estado.veiculos.pagina);
           } catch (erro) {
@@ -1272,6 +1381,17 @@ async function iniciar() {
   agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
   const campoData = $('#form-abastecimento [name="abastecido_em"]');
   if (campoData) campoData.value = agora.toISOString().slice(0, 16);
+
+  if (estado.sessao.perfil === 'solicitante') {
+    ['#filtro-movimentacao-status'].forEach((seletor) => {
+      const filtro = $(seletor);
+      ['entregue', 'recusada', 'cancelada'].forEach((valor) => {
+        const opcao = filtro.querySelector(`option[value="${valor}"]`);
+        if (opcao) opcao.remove();
+      });
+    });
+  }
+
   await carregarVeiculosSelect();
   const permitidas = ABAS_POR_PERFIL[estado.sessao.perfil] || ['painel'];
   const inicial = permitidas.find((nome) => $(`[data-aba="${nome}"]`)) || 'painel';
