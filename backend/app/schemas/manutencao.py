@@ -32,6 +32,7 @@ class OrdemManutencaoAlterarStatus(SchemaEntrada):
 class OrdemManutencaoSaida(SchemaSaida):
     id: int
     veiculo_id: int
+    veiculo_modelo: str | None = None
     ocorrencia_id: int | None
     usuario_gestor_id: int
     status: StatusOrdemManutencao

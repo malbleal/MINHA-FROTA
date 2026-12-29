@@ -847,7 +847,7 @@ function renderManutencoes() {
   const corpo = $('#corpo-manutencoes');
   corpo.innerHTML = '';
   if (!estado.manutencoes.itens.length) {
-    corpo.appendChild(linha(['-', 'nenhuma ordem', '-', '-', '-', '-']));
+    corpo.appendChild(linha(['-', 'nenhuma ordem', '-', '-', '-', '-', '-']));
     return;
   }
   estado.manutencoes.itens.forEach((ordem) => {
@@ -861,6 +861,7 @@ function renderManutencoes() {
     corpo.appendChild(linha([
       ordem.id,
       ordem.veiculo_id,
+      ordem.veiculo_modelo || '-',
       selo(ordem.status),
       moeda(ordem.valor_total),
       dataHora(ordem.aberta_em),
@@ -1718,6 +1719,29 @@ document.addEventListener('DOMContentLoaded', iniciar);
   PODE.documento = PERFIS_DOCUMENTO;
   estado.documentos = { itens: [], pagina: 1, tamanho: 20, total: 0, selecionado: null };
 
+  let filtroVeiculo = null;
+  let veiculoNovo = null;
+
+  function preencherVeiculosDisponiveis() {
+    if (!filtroVeiculo || !veiculoNovo) return;
+    const filtroAtual = filtroVeiculo.value;
+    const veiculoAtual = veiculoNovo.value;
+    filtroVeiculo.innerHTML = '';
+    [{ valor: '', texto: 'todos' }].concat(opcoesVeiculo()).forEach((opcao) => {
+      const item = el('option', null, opcao.texto);
+      item.value = opcao.valor;
+      filtroVeiculo.appendChild(item);
+    });
+    filtroVeiculo.value = filtroAtual || '';
+    veiculoNovo.innerHTML = '';
+    [{ valor: '', texto: 'selecione' }].concat(opcoesVeiculo()).forEach((opcao) => {
+      const item = el('option', null, opcao.texto);
+      item.value = opcao.valor;
+      veiculoNovo.appendChild(item);
+    });
+    veiculoNovo.value = veiculoAtual || '';
+  }
+
   function el(tag, classe, conteudo) {
     const no = document.createElement(tag);
     if (classe) no.className = classe;
@@ -1873,6 +1897,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
   }
 
   async function carregarDocumentos(pagina) {
+    preencherVeiculosDisponiveis();
     const alvo = pagina || 1;
     const filtros = new URLSearchParams({ pagina: String(alvo), tamanho: String(estado.documentos.tamanho) });
     const veiculo = document.getElementById('filtro-documento-veiculo').value;
@@ -2051,7 +2076,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
     cartaoLista.appendChild(el('p', 'nota', 'Validades com alerta de 30 dias. Os anexos ficam no armazenamento local do servidor.'));
 
     const filtros = el('div', 'grade');
-    const filtroVeiculo = selecao([{ valor: '', texto: 'todos' }].concat(opcoesVeiculo()), '');
+    filtroVeiculo = selecao([{ valor: '', texto: 'todos' }].concat(opcoesVeiculo()), '');
     filtroVeiculo.id = 'filtro-documento-veiculo';
     const filtroTipo = selecao([{ valor: '', texto: 'todos' }].concat(TIPOS_DOCUMENTO), '');
     filtroTipo.id = 'filtro-documento-tipo';
@@ -2088,7 +2113,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
     cartaoForm.appendChild(el('p', 'nota', 'O arquivo digitalizado pode ser enviado junto com o cadastro.'));
     const formulario = el('form');
     const grade = el('div', 'grade');
-    const veiculoNovo = selecao(opcoesVeiculo(), '');
+    veiculoNovo = selecao([{ valor: '', texto: 'selecione' }].concat(opcoesVeiculo()), '');
     const tipoNovo = selecao(TIPOS_DOCUMENTO, 'crlv');
     const numeroNovo = campo('text', '', { maxlength: '60' });
     const emissaoNova = campo('date', '');
@@ -2162,6 +2187,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
         avisarErro(erro.message);
       }
     });
+    preencherVeiculosDisponiveis();
 
     return painel;
   }
@@ -2176,9 +2202,11 @@ document.addEventListener('DOMContentLoaded', iniciar);
     botao.hidden = true;
     barra.appendChild(botao);
     conteudo.appendChild(montarAbaDocumentos());
-    botao.addEventListener('click', () => {
+    botao.addEventListener('click', async () => {
       ativarAba('documentos');
-      if (!estado.veiculos.todos.length) carregarVeiculosSelect();
+      if (!estado.veiculos.todos.length) {
+        await carregarVeiculosSelect().catch((erro) => avisarErro(erro.message));
+      }
       carregarDocumentos(estado.documentos.pagina).catch((erro) => avisarErro(erro.message));
     });
   }

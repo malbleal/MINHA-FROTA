@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, status
 from app.api.deps import Sessao, exigir_perfis
 from app.api.uploads import Arquivos, descartar_arquivos, preparar_arquivos
 from app.models.enums import CategoriaAnexo, PerfilUsuario, StatusOrdemManutencao
+from app.models.ordem_manutencao import OrdemManutencao
 from app.models.usuario import Usuario
 from app.schemas.anexo import AnexoSaida
 from app.schemas.common import Pagina
@@ -28,6 +29,13 @@ router = APIRouter(prefix="/manutencoes", tags=["manutencao"])
 Gestor = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.GESTOR))]
 
 
+def _saida(ordem: OrdemManutencao) -> OrdemManutencaoSaida:
+    """Monta a saida da ordem com o modelo do veiculo vinculado."""
+    saida = OrdemManutencaoSaida.model_validate(ordem)
+    saida.veiculo_modelo = ordem.veiculo.modelo
+    return saida
+
+
 @router.post(
     "",
     response_model=OrdemManutencaoSaida,
@@ -40,7 +48,7 @@ def abrir_ordem(
 ) -> OrdemManutencaoSaida:
     """Abre a ordem e coloca o veiculo em manutencao."""
     ordem = ManutencaoServico(db).abrir(dados, usuario_gestor_id=gestor.id)
-    return OrdemManutencaoSaida.model_validate(ordem)
+    return _saida(ordem)
 
 
 @router.get("", response_model=Pagina[OrdemManutencaoSaida])
@@ -67,7 +75,7 @@ def listar_ordens(
         deslocamento=(pagina - 1) * tamanho,
     )
     return Pagina[OrdemManutencaoSaida](
-        itens=[OrdemManutencaoSaida.model_validate(item) for item in itens],
+        itens=[_saida(item) for item in itens],
         total=total,
         pagina=pagina,
         tamanho=tamanho,
@@ -78,7 +86,7 @@ def listar_ordens(
 def obter_ordem(ordem_id: int, db: Sessao, gestor: Gestor) -> OrdemManutencaoSaida:
     """Devolve uma ordem pelo identificador."""
     ordem = ManutencaoServico(db).obter(ordem_id)
-    return OrdemManutencaoSaida.model_validate(ordem)
+    return _saida(ordem)
 
 
 @router.get("/{ordem_id}/itens", response_model=list[ItemManutencaoSaida])
@@ -121,7 +129,7 @@ def remover_item(
 ) -> OrdemManutencaoSaida:
     """Remove o item e devolve a ordem com o total recalculado."""
     ordem = ManutencaoServico(db).remover_item(ordem_id, item_id)
-    return OrdemManutencaoSaida.model_validate(ordem)
+    return _saida(ordem)
 
 
 @router.patch("/{ordem_id}/status", response_model=OrdemManutencaoSaida)
@@ -137,7 +145,7 @@ def alterar_status(
         dados,
         usuario_gestor_id=gestor.id,
     )
-    return OrdemManutencaoSaida.model_validate(ordem)
+    return _saida(ordem)
 
 
 @router.post(
