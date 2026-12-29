@@ -17,7 +17,7 @@ const PODE = {
   verAnotacao: ['administrador', 'gestor', 'portaria', 'solicitante'],
   marcarAtrasadas: ['portaria'],
   vistoriar: ['administrador', 'portaria'],
-  abastecer: ['administrador', 'solicitante'],
+  abastecer: ['administrador', 'gestor', 'solicitante'],
   registrarOcorrencia: ['administrador', 'solicitante'],
   vincularOcorrencia: ['administrador', 'portaria'],
   statusOcorrencia: ['administrador', 'portaria'],
@@ -27,7 +27,7 @@ const PODE = {
 
 const ABAS_POR_PERFIL = {
   administrador: ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'],
-  gestor: ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'],
+  gestor: ['painel', 'veiculos', 'movimentacoes', 'abastecimentos', 'ocorrencias', 'manutencoes'],
   portaria: ['veiculos', 'movimentacoes', 'vistorias'],
   solicitante: ['veiculos', 'movimentacoes', 'abastecimentos', 'ocorrencias'],
 };
@@ -87,6 +87,36 @@ function telaEstreita() {
 function revelar(elemento) {
   if (!elemento || !telaEstreita()) return;
   elemento.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function abrirPopCartao(cartao) {
+  if (!cartao) return;
+  if (!suportaDialogo()) {
+    cartao.hidden = false;
+    revelar(cartao);
+    return;
+  }
+  let dialogo = cartao.closest('dialog');
+  if (!dialogo) {
+    dialogo = document.createElement('dialog');
+    dialogo.className = 'modal';
+    dialogo.style.width = 'min(760px, calc(100vw - 2rem))';
+    const fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.className = 'secundario';
+    fechar.textContent = 'Fechar';
+    fechar.addEventListener('click', () => dialogo.close());
+    cartao.appendChild(fechar);
+    dialogo.appendChild(cartao);
+    document.body.appendChild(dialogo);
+  }
+  cartao.hidden = false;
+  if (!dialogo.open) dialogo.showModal();
+}
+
+function fecharPopDoCartao(cartao) {
+  const dialogo = cartao ? cartao.closest('dialog') : null;
+  if (dialogo && dialogo.open) dialogo.close();
 }
 
 let modal = null;
@@ -1008,13 +1038,40 @@ function renderOcorrencias() {
   });
 }
 
+function abrirDetalheOcorrencia(id) {
+  const painel = $('#ocorrencia-detalhe');
+  $('#ocorrencia-detalhe-id').textContent = `#${id}`;
+  if (suportaDialogo()) {
+    let dialogo = $('#dialogo-ocorrencia');
+    if (!dialogo) {
+      dialogo = document.createElement('dialog');
+      dialogo.id = 'dialogo-ocorrencia';
+      dialogo.className = 'modal';
+      dialogo.style.width = 'min(900px, calc(100vw - 2rem))';
+      dialogo.addEventListener('click', (evento) => {
+        if (evento.target === dialogo) dialogo.close();
+      });
+      const fechar = document.createElement('button');
+      fechar.type = 'button';
+      fechar.className = 'secundario';
+      fechar.textContent = 'Fechar';
+      fechar.addEventListener('click', () => dialogo.close());
+      painel.appendChild(fechar);
+      dialogo.appendChild(painel);
+      document.body.appendChild(dialogo);
+    }
+    painel.hidden = false;
+    if (!dialogo.open) dialogo.showModal();
+    return;
+  }
+  painel.hidden = false;
+  revelar(painel);
+}
+
 async function abrirOcorrencia(id) {
   estado.ocorrencias.selecionada = id;
-  const painel = $('#ocorrencia-detalhe');
-  painel.hidden = false;
-  $('#ocorrencia-detalhe-id').textContent = `#${id}`;
+  abrirDetalheOcorrencia(id);
   $('#ocorrencia-movimentacao').value = '';
-  revelar(painel);
   await listarAnexosOcorrencia();
 }
 
@@ -1084,12 +1141,39 @@ function renderManutencoes() {
   });
 }
 
+function abrirDetalheManutencao(id) {
+  const painel = $('#manutencao-detalhe');
+  $('#manutencao-detalhe-id').textContent = `#${id}`;
+  if (suportaDialogo()) {
+    let dialogo = $('#dialogo-manutencao');
+    if (!dialogo) {
+      dialogo = document.createElement('dialog');
+      dialogo.id = 'dialogo-manutencao';
+      dialogo.className = 'modal';
+      dialogo.style.width = 'min(900px, calc(100vw - 2rem))';
+      dialogo.addEventListener('click', (evento) => {
+        if (evento.target === dialogo) dialogo.close();
+      });
+      const fechar = document.createElement('button');
+      fechar.type = 'button';
+      fechar.className = 'secundario';
+      fechar.textContent = 'Fechar';
+      fechar.addEventListener('click', () => dialogo.close());
+      painel.appendChild(fechar);
+      dialogo.appendChild(painel);
+      document.body.appendChild(dialogo);
+    }
+    painel.hidden = false;
+    if (!dialogo.open) dialogo.showModal();
+    return;
+  }
+  painel.hidden = false;
+  revelar(painel);
+}
+
 async function abrirManutencao(id) {
   estado.manutencoes.selecionada = id;
-  const painel = $('#manutencao-detalhe');
-  painel.hidden = false;
-  $('#manutencao-detalhe-id').textContent = `#${id}`;
-  revelar(painel);
+  abrirDetalheManutencao(id);
   await listarItens();
   await listarAnexosManutencao();
 }
@@ -1199,6 +1283,7 @@ function aplicarPermissoes() {
 
 function ligarEventos() {
   $$('.aba').forEach((botao) => botao.addEventListener('click', () => ativarAba(botao.dataset.aba)));
+  $$('.abrir-form').forEach((botao) => botao.addEventListener('click', () => abrirPopCartao($('#' + botao.dataset.form))));
 
   $('#sair').addEventListener('click', () => {
     sessionStorage.removeItem(CHAVE_SESSAO);
@@ -1229,6 +1314,7 @@ function ligarEventos() {
     corpo.hodometro_atual = Number(dados.get('hodometro_atual') || 0);
     try {
       await requisitar('POST', '/veiculos', corpo);
+      fecharPopDoCartao(evento.target);
       evento.target.reset();
       await carregarVeiculos(1);
       await carregarVeiculosSelect();
@@ -1314,6 +1400,7 @@ function ligarEventos() {
     arquivos.forEach((arquivo) => corpo.append('arquivos', arquivo));
     try {
       await requisitar('POST', '/abastecimentos', corpo);
+      fecharPopDoCartao(evento.target);
       evento.target.reset();
       await carregarAbastecimentos(1);
     } catch (erro) {
@@ -1330,6 +1417,7 @@ function ligarEventos() {
         tipo: dados.get('tipo'),
         descricao: (dados.get('descricao') || '').trim(),
       });
+      fecharPopDoCartao(evento.target);
       evento.target.reset();
       aplicarPermissoes();
       await carregarOcorrencias(1);
@@ -1393,6 +1481,7 @@ function ligarEventos() {
     if (observacao) corpo.observacao = observacao;
     try {
       const ordem = await requisitar('POST', '/manutencoes', corpo);
+      fecharPopDoCartao(evento.target);
       evento.target.reset();
       aplicarPermissoes();
       await carregarManutencoes(1);
@@ -1803,7 +1892,12 @@ document.addEventListener('DOMContentLoaded', iniciar);
     const paginacao = elemento('div', 'paginacao');
     paginacao.id = 'paginacao-usuarios';
     cartaoLista.appendChild(paginacao);
-    painel.appendChild(cartaoLista);
+
+    const botaoNovoUsuario = elemento('button', null, '+ Novo usuario');
+    botaoNovoUsuario.type = 'button';
+    botaoNovoUsuario.style.marginBottom = '0.75rem';
+    painel.insertBefore(botaoNovoUsuario, painel.firstChild);
+    botaoNovoUsuario.addEventListener('click', () => abrirPopCartao(cartaoForm));
 
     const cartaoForm = elemento('div', 'cartao');
     cartaoForm.appendChild(elemento('h2', null, 'Novo usuario'));
@@ -1837,7 +1931,8 @@ document.addEventListener('DOMContentLoaded', iniciar);
     salvar.type = 'submit';
     formulario.appendChild(salvar);
     cartaoForm.appendChild(formulario);
-    painel.appendChild(cartaoForm);
+    cartaoForm.hidden = true;
+    painel.appendChild(cartaoLista);
 
     const alternarDadosMotorista = () => {
       blocoMotorista.hidden = perfilNovo.value !== 'solicitante';
@@ -1871,6 +1966,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
       }
       try {
         await requisitar('POST', '/usuarios', corpoRequisicao);
+        fecharPopDoCartao(formulario);
         formulario.reset();
         perfilNovo.value = 'solicitante';
         alternarDadosMotorista();
@@ -2331,7 +2427,12 @@ document.addEventListener('DOMContentLoaded', iniciar);
     const paginacao = el('div', 'paginacao');
     paginacao.id = 'paginacao-documentos';
     cartaoLista.appendChild(paginacao);
-    painel.appendChild(cartaoLista);
+
+    const botaoNovoDocumento = el('button', null, '+ Novo documento');
+    botaoNovoDocumento.type = 'button';
+    botaoNovoDocumento.style.marginBottom = '0.75rem';
+    painel.insertBefore(botaoNovoDocumento, painel.firstChild);
+    botaoNovoDocumento.addEventListener('click', () => abrirPopCartao(cartaoForm));
 
     const cartaoForm = el('div', 'cartao');
     cartaoForm.appendChild(el('h2', null, 'Novo documento'));
@@ -2357,7 +2458,8 @@ document.addEventListener('DOMContentLoaded', iniciar);
     salvar.type = 'submit';
     formulario.appendChild(salvar);
     cartaoForm.appendChild(formulario);
-    painel.appendChild(cartaoForm);
+    cartaoForm.hidden = true;
+    painel.appendChild(cartaoLista);
 
     const cartaoDetalhe = el('div', 'cartao');
     cartaoDetalhe.id = 'documento-detalhe';
@@ -2404,6 +2506,7 @@ document.addEventListener('DOMContentLoaded', iniciar);
           arquivos.forEach((arquivo) => corpo.append('arquivos', arquivo));
           await requisitar('POST', `/documentos/${criado.id}/anexos`, corpo);
         }
+        fecharPopDoCartao(formulario);
         formulario.reset();
         tipoNovo.value = 'crlv';
         await carregarDocumentos(1);

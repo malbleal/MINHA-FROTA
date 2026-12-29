@@ -20,7 +20,7 @@ from app.services.armazenamento import ArmazenamentoArquivos
 
 router = APIRouter(prefix="/abastecimentos", tags=["abastecimento"])
 
-Lancador = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.SOLICITANTE))]
+Lancador = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.SOLICITANTE, PerfilUsuario.GESTOR))]
 
 
 @router.post(
