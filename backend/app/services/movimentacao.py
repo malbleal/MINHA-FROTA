@@ -437,13 +437,19 @@ class MovimentacaoServico:
             }
 
         placas: dict[int, str] = {}
+        modelos: dict[int, str] = {}
         if ids_veiculo:
-            placas = dict(
-                self.db.execute(
-                    select(Veiculo.id, Veiculo.placa).where(Veiculo.id.in_(ids_veiculo))
-                ).all()
-            )
+            linhas_veiculo = self.db.execute(
+                select(
+                    Veiculo.id, Veiculo.placa, Veiculo.marca, Veiculo.modelo
+                ).where(Veiculo.id.in_(ids_veiculo))
+            ).all()
+            placas = {linha.id: linha.placa for linha in linhas_veiculo}
+            modelos = {
+                linha.id: f"{linha.marca} {linha.modelo}" for linha in linhas_veiculo
+            }
 
         for item in lista:
             item.motorista_nome = nomes.get(item.motorista_id)
             item.veiculo_placa = placas.get(item.veiculo_id)
+            item.veiculo_marca_modelo = modelos.get(item.veiculo_id)

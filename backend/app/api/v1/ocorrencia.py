@@ -88,6 +88,7 @@ def listar_ocorrencias(
         limite=tamanho,
         deslocamento=(pagina - 1) * tamanho,
     )
+    OcorrenciaServico(db).rotular(itens)
     return Pagina[OcorrenciaSaida](
         itens=[OcorrenciaSaida.model_validate(item) for item in itens],
         total=total,

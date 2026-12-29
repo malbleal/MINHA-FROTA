@@ -12,6 +12,7 @@ from app.models.anexo import Anexo
 from app.models.enums import CategoriaAnexo, StatusOcorrencia
 from app.models.motorista import Motorista
 from app.models.ocorrencia import Ocorrencia
+from app.models.veiculo import Veiculo
 from app.repositories.movimentacao import STATUS_ABERTOS, MovimentacaoRepositorio
 from app.repositories.ocorrencia import OcorrenciaRepositorio
 from app.repositories.veiculo import VeiculoRepositorio
@@ -229,6 +230,30 @@ class OcorrenciaServico:
             fim=fim,
         )
         return itens, total
+
+    def rotular(self, ocorrencias: Sequence[Ocorrencia] | Ocorrencia) -> None:
+        """Anexa placa e marca/modelo do veiculo para exibicao."""
+        lista = (
+            [ocorrencias] if isinstance(ocorrencias, Ocorrencia) else list(ocorrencias)
+        )
+        if not lista:
+            return
+        ids_veiculo = {item.veiculo_id for item in lista}
+        veiculos: dict[int, tuple[str, str]] = {}
+        if ids_veiculo:
+            linhas_veiculo = self.db.execute(
+                select(
+                    Veiculo.id, Veiculo.placa, Veiculo.marca, Veiculo.modelo
+                ).where(Veiculo.id.in_(ids_veiculo))
+            ).all()
+            veiculos = {
+                linha.id: (linha.placa, f"{linha.marca} {linha.modelo}")
+                for linha in linhas_veiculo
+            }
+        for item in lista:
+            dados_veiculo = veiculos.get(item.veiculo_id)
+            item.veiculo_placa = dados_veiculo[0] if dados_veiculo else None
+            item.veiculo_marca_modelo = dados_veiculo[1] if dados_veiculo else None
 
     def _motorista_do_usuario(self, usuario_id: int) -> Motorista:
         consulta = select(Motorista).where(Motorista.usuario_id == usuario_id)

@@ -32,6 +32,8 @@ class OcorrenciaAlterarStatus(SchemaEntrada):
 class OcorrenciaSaida(SchemaSaida):
     id: int
     veiculo_id: int
+    veiculo_placa: str | None = None
+    veiculo_marca_modelo: str | None = None
     movimentacao_id: int | None
     motorista_id: int
     tipo: TipoOcorrencia

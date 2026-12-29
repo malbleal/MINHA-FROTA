@@ -768,7 +768,7 @@ function renderMovimentacoes() {
   const corpo = $('#corpo-movimentacoes');
   corpo.innerHTML = '';
   if (!estado.movimentacoes.itens.length) {
-    corpo.appendChild(linha(['-', 'nenhuma movimentacao', '-', '-', '-', '-', '-', '-', '-']));
+    corpo.appendChild(linha(['-', 'nenhuma movimentacao', '-', '-', '-', '-', '-', '-', '-', '-']));
     return;
   }
   estado.movimentacoes.itens.forEach((movimentacao) => {
@@ -776,6 +776,7 @@ function renderMovimentacoes() {
     corpo.appendChild(linha([
       movimentacao.id,
       movimentacao.veiculo_placa || movimentacao.veiculo_id,
+      movimentacao.veiculo_marca_modelo || '-',
       movimentacao.motorista_nome || movimentacao.motorista_id,
       selo(movimentacao.status),
       dataHora(movimentacao.solicitada_em),
@@ -925,7 +926,7 @@ function renderOcorrencias() {
   const corpo = $('#corpo-ocorrencias');
   corpo.innerHTML = '';
   if (!estado.ocorrencias.itens.length) {
-    corpo.appendChild(linha(['-', 'nenhuma ocorrencia', '-', '-', '-', '-', '-']));
+    corpo.appendChild(linha(['-', 'nenhuma ocorrencia', '-', '-', '-', '-', '-', '-']));
     return;
   }
   estado.ocorrencias.itens.forEach((ocorrencia) => {
@@ -937,7 +938,8 @@ function renderOcorrencias() {
     ]);
     corpo.appendChild(linha([
       ocorrencia.id,
-      ocorrencia.veiculo_id,
+      ocorrencia.veiculo_placa || ocorrencia.veiculo_id,
+      ocorrencia.veiculo_marca_modelo || '-',
       rotuloTipoOcorrencia(ocorrencia.tipo),
       selo(ocorrencia.status),
       ocorrencia.movimentacao_id === null ? '-' : ocorrencia.movimentacao_id,
