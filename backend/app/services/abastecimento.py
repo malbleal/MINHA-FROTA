@@ -113,9 +113,15 @@ class AbastecimentoServico:
         movimentacao_id: int | None = None,
         inicio: datetime | None = None,
         fim: datetime | None = None,
+        usuario_id: int | None = None,
         limite: int = 50,
         deslocamento: int = 0,
     ) -> tuple[list[Abastecimento], int]:
+        # Solicitante so ve os proprios registros: filtra pelo motorista vinculado.
+        if usuario_id is not None:
+            consulta = select(Motorista).where(Motorista.usuario_id == usuario_id)
+            vinculado = self.db.execute(consulta).scalar_one_or_none()
+            motorista_id = vinculado.id if vinculado is not None else -1
         itens = list(
             self.abastecimentos.listar(
                 veiculo_id=veiculo_id,

@@ -65,7 +65,17 @@ def listar_ocorrencias(
     pagina: Annotated[int, Query(ge=1)] = 1,
     tamanho: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> Pagina[OcorrenciaSaida]:
-    """Lista as ocorrencias com filtros e paginacao."""
+    """Lista as ocorrencias com filtros e paginacao.
+
+    Solicitante ve somente as proprias ocorrencias.
+    """
+    usuario_filtro = None
+    if usuario.perfil not in (
+        PerfilUsuario.ADMINISTRADOR,
+        PerfilUsuario.GESTOR,
+        PerfilUsuario.PORTARIA,
+    ):
+        usuario_filtro = usuario.id
     itens, total = OcorrenciaServico(db).listar(
         veiculo_id=veiculo_id,
         motorista_id=motorista_id,
@@ -74,6 +84,7 @@ def listar_ocorrencias(
         status=situacao,
         inicio=inicio,
         fim=fim,
+        usuario_id=usuario_filtro,
         limite=tamanho,
         deslocamento=(pagina - 1) * tamanho,
     )

@@ -81,13 +81,24 @@ def listar_abastecimentos(
     pagina: Annotated[int, Query(ge=1)] = 1,
     tamanho: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> Pagina[AbastecimentoSaida]:
-    """Lista os abastecimentos com filtros e paginacao."""
+    """Lista os abastecimentos com filtros e paginacao.
+
+    Solicitante ve somente os proprios registros.
+    """
+    usuario_filtro = None
+    if usuario.perfil not in (
+        PerfilUsuario.ADMINISTRADOR,
+        PerfilUsuario.GESTOR,
+        PerfilUsuario.PORTARIA,
+    ):
+        usuario_filtro = usuario.id
     itens, total = AbastecimentoServico(db).listar(
         veiculo_id=veiculo_id,
         motorista_id=motorista_id,
         movimentacao_id=movimentacao_id,
         inicio=inicio,
         fim=fim,
+        usuario_id=usuario_filtro,
         limite=tamanho,
         deslocamento=(pagina - 1) * tamanho,
     )
