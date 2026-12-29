@@ -14,6 +14,7 @@ from app.models.enums import PerfilUsuario, StatusMovimentacao, StatusVeiculo
 from app.models.motorista import Motorista
 from app.models.movimentacao import Movimentacao
 from app.models.usuario import Usuario
+from app.models.veiculo import Veiculo
 from app.repositories.motorista import MotoristaRepositorio
 from app.repositories.movimentacao import MovimentacaoRepositorio
 from app.repositories.veiculo import VeiculoRepositorio
