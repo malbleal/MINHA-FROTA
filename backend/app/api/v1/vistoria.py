@@ -15,7 +15,7 @@ router = APIRouter(prefix="/movimentacoes", tags=["vistoria"])
 
 Vistoriador = Annotated[
     Usuario,
-    Depends(exigir_perfis(PerfilUsuario.MOTORISTA, PerfilUsuario.PORTARIA)),
+    Depends(exigir_perfis(PerfilUsuario.SOLICITANTE, PerfilUsuario.PORTARIA)),
 ]
 
 

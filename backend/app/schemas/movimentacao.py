@@ -1,7 +1,7 @@
 """Schemas da movimentacao e das anotacoes da portaria.
 
 O solicitante e o usuario da portaria vem da sessao, nunca do corpo.
-O status muda pelo fluxo (liberar, encerrar), nao por edicao direta.
+O status muda pelo fluxo (aprovar, iniciar, encerrar, entregar), nao por edicao.
 """
 
 from __future__ import annotations
@@ -15,19 +15,19 @@ from app.schemas.base import SchemaEntrada, SchemaSaida
 
 
 class MovimentacaoSolicitar(SchemaEntrada):
-    """Pedido de veiculo. O motorista vem da sessao, nunca do corpo."""
+    """Pedido de veiculo. O solicitante vem da sessao, nunca do corpo."""
 
     veiculo_id: int
 
 
-class MovimentacaoLiberar(SchemaEntrada):
-    """Portaria aceita o pedido e registra a saida."""
+class MovimentacaoIniciar(SchemaEntrada):
+    """Solicitante registra o hodometro inicial e comeca a viagem."""
 
-    hodometro_saida: int = Field(ge=0)
+    hodometro_inicial: int = Field(ge=0)
 
 
 class MovimentacaoEncerrar(SchemaEntrada):
-    """Portaria registra o retorno ao patio."""
+    """Solicitante registra o hodometro final e encerra a viagem."""
 
     hodometro_retorno: int = Field(ge=0)
 

@@ -50,8 +50,10 @@ class AbastecimentoServico:
         movimentacao = self.movimentacoes.aberta_do_motorista(motorista.id)
         if movimentacao is None:
             raise RegraNegada("Abastecimento exige movimentacao em uso.")
-        if movimentacao.status != StatusMovimentacao.EM_USO:
-            raise RegraNegada("Abastecimento so pode ser lancado com veiculo em uso.")
+        if movimentacao.status != StatusMovimentacao.ATIVO:
+            raise RegraNegada(
+                "Abastecimento so pode ser lancado com a viagem ativa."
+            )
 
         veiculo = self.veiculos.obter_para_atualizacao(movimentacao.veiculo_id)
         if veiculo is None:

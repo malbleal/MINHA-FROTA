@@ -10,7 +10,11 @@ from app.repositories.movimentacao import MovimentacaoRepositorio
 from app.repositories.vistoria import VistoriaRepositorio
 from app.schemas.vistoria import VistoriaCriar
 
-STATUS_SAIDA = (StatusMovimentacao.RESERVADA, StatusMovimentacao.EM_USO)
+STATUS_SAIDA = (
+    StatusMovimentacao.PENDENTE,
+    StatusMovimentacao.APROVADA,
+    StatusMovimentacao.ATIVO,
+)
 
 
 class VistoriaServico:
@@ -69,12 +73,12 @@ class VistoriaServico:
         if momento == MomentoVistoria.SAIDA:
             if status not in STATUS_SAIDA:
                 raise Conflito(
-                    "Vistoria de saida exige movimentacao reservada ou em uso "
-                    f"(status {status.value})."
+                    "Vistoria de saida exige solicitacao pendente, aprovada "
+                    f"ou viagem ativa (status {status.value})."
                 )
             return
-        if status != StatusMovimentacao.EM_USO:
+        if status != StatusMovimentacao.ATIVO:
             raise Conflito(
-                "Vistoria de retorno exige movimentacao em uso "
+                "Vistoria de retorno exige viagem ativa "
                 f"(status {status.value})."
             )

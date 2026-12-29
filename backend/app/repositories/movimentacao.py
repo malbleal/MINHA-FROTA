@@ -11,7 +11,12 @@ from app.models.anotacao_movimentacao import AnotacaoMovimentacao
 from app.models.enums import StatusMovimentacao
 from app.models.movimentacao import Movimentacao
 
-STATUS_ABERTOS = (StatusMovimentacao.RESERVADA, StatusMovimentacao.EM_USO)
+STATUS_ABERTOS = (
+    StatusMovimentacao.PENDENTE,
+    StatusMovimentacao.APROVADA,
+    StatusMovimentacao.ATIVO,
+    StatusMovimentacao.AGUARDANDO_ENTREGA,
+)
 
 
 class MovimentacaoRepositorio:
@@ -62,7 +67,9 @@ class MovimentacaoRepositorio:
         *,
         veiculo_id: int | None,
         motorista_id: int | None,
+        usuario_solicitante_id: int | None,
         status: StatusMovimentacao | None,
+        somente_abertas: bool,
         atrasada: bool | None,
         inicio: datetime | None,
         fim: datetime | None,
@@ -71,8 +78,14 @@ class MovimentacaoRepositorio:
             consulta = consulta.where(Movimentacao.veiculo_id == veiculo_id)
         if motorista_id is not None:
             consulta = consulta.where(Movimentacao.motorista_id == motorista_id)
+        if usuario_solicitante_id is not None:
+            consulta = consulta.where(
+                Movimentacao.usuario_solicitante_id == usuario_solicitante_id
+            )
         if status is not None:
             consulta = consulta.where(Movimentacao.status == status)
+        if somente_abertas:
+            consulta = consulta.where(Movimentacao.status.in_(STATUS_ABERTOS))
         if atrasada is not None:
             consulta = consulta.where(Movimentacao.atrasada.is_(atrasada))
         if inicio is not None:
@@ -86,7 +99,9 @@ class MovimentacaoRepositorio:
         *,
         veiculo_id: int | None = None,
         motorista_id: int | None = None,
+        usuario_solicitante_id: int | None = None,
         status: StatusMovimentacao | None = None,
+        somente_abertas: bool = False,
         atrasada: bool | None = None,
         inicio: datetime | None = None,
         fim: datetime | None = None,
@@ -97,7 +112,9 @@ class MovimentacaoRepositorio:
             select(Movimentacao),
             veiculo_id=veiculo_id,
             motorista_id=motorista_id,
+            usuario_solicitante_id=usuario_solicitante_id,
             status=status,
+            somente_abertas=somente_abertas,
             atrasada=atrasada,
             inicio=inicio,
             fim=fim,
@@ -117,7 +134,9 @@ class MovimentacaoRepositorio:
         *,
         veiculo_id: int | None = None,
         motorista_id: int | None = None,
+        usuario_solicitante_id: int | None = None,
         status: StatusMovimentacao | None = None,
+        somente_abertas: bool = False,
         atrasada: bool | None = None,
         inicio: datetime | None = None,
         fim: datetime | None = None,
@@ -126,7 +145,9 @@ class MovimentacaoRepositorio:
             select(func.count(Movimentacao.id)),
             veiculo_id=veiculo_id,
             motorista_id=motorista_id,
+            usuario_solicitante_id=usuario_solicitante_id,
             status=status,
+            somente_abertas=somente_abertas,
             atrasada=atrasada,
             inicio=inicio,
             fim=fim,

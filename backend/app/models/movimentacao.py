@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 
 class Movimentacao(Base, TimestampMixin):
-    """Reserva, uso e encerramento de um veiculo por um motorista."""
+    """Solicitacao, viagem e entrega de um veiculo por um solicitante."""
 
     __tablename__ = "movimentacao"
     __table_args__ = (
@@ -60,8 +60,8 @@ class Movimentacao(Base, TimestampMixin):
     status: Mapped[StatusMovimentacao] = mapped_column(
         enum_type(StatusMovimentacao, "status_movimentacao"),
         nullable=False,
-        default=StatusMovimentacao.RESERVADA,
-        server_default=StatusMovimentacao.RESERVADA.value,
+        default=StatusMovimentacao.PENDENTE,
+        server_default=StatusMovimentacao.PENDENTE.value,
     )
     solicitada_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

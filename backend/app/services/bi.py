@@ -20,6 +20,7 @@ from app.repositories.bi import BiRepositorio
 from app.schemas.bi import (
     BiConsumoVeiculo,
     BiCustoVeiculo,
+    BiHodometroVeiculo,
     BiPontoSerie,
     BiResumo,
     BiSaida,
@@ -83,7 +84,7 @@ class BiServico:
             dias=(fim - inicio).days + 1,
             movimentacoes_total=sum(movimentacoes.values()),
             movimentacoes_encerradas=movimentacoes.get(
-                StatusMovimentacao.ENCERRADA.value, 0
+                StatusMovimentacao.ENTREGUE.value, 0
             ),
             movimentacoes_canceladas=movimentacoes.get(
                 StatusMovimentacao.CANCELADA.value, 0
@@ -206,6 +207,18 @@ class BiServico:
             )
         return itens
 
+    def _hodometro(self) -> list[BiHodometroVeiculo]:
+        """Numero atual do hodometro de cada veiculo ativo."""
+        return [
+            BiHodometroVeiculo(
+                veiculo_id=veiculo_id,
+                placa=placa,
+                modelo=modelo,
+                hodometro_atual=atual,
+            )
+            for veiculo_id, placa, modelo, atual in self.bi.hodometro_por_veiculo()
+        ]
+
     def completo(self, inicio: date, fim: date, quantidade: int = 10) -> BiSaida:
         ini, limite = self._janela(inicio, fim)
 
@@ -235,6 +248,7 @@ class BiServico:
             },
             consumo_por_veiculo=self._consumo(ini, limite, quantidade),
             custo_por_veiculo=self._custo(ini, limite, quantidade),
+            hodometro_por_veiculo=self._hodometro(),
         )
 
     def csv(self, inicio: date, fim: date) -> str:
@@ -314,6 +328,14 @@ class BiServico:
                 item.veiculo_id, item.placa, item.modelo,
                 _dois(item.abastecimento), _dois(item.manutencao),
                 _dois(item.total),
+            ])
+        escritor.writerow([])
+
+        escritor.writerow(["Hodometro por veiculo"])
+        escritor.writerow(["Veiculo", "Placa", "Modelo", "Hodometro atual"])
+        for item in dados.hodometro_por_veiculo:
+            escritor.writerow([
+                item.veiculo_id, item.placa, item.modelo, item.hodometro_atual,
             ])
         escritor.writerow([])
 

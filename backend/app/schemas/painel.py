@@ -55,9 +55,11 @@ class TotaisVeiculo(SchemaSaida):
 
 
 class TotaisMovimentacao(SchemaSaida):
-    reservada: int = Field(ge=0)
-    em_uso: int = Field(ge=0)
-    encerrada: int = Field(ge=0)
+    pendente: int = Field(ge=0)
+    aprovada: int = Field(ge=0)
+    ativo: int = Field(ge=0)
+    aguardando_entrega: int = Field(ge=0)
+    entregue: int = Field(ge=0)
     cancelada: int = Field(ge=0)
     total: int = Field(ge=0)
 

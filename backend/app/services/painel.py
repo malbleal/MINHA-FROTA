@@ -121,9 +121,13 @@ class PainelServico:
                 total=sum(veiculos.values()),
             ),
             movimentacoes=TotaisMovimentacao(
-                reservada=movimentacoes.get(StatusMovimentacao.RESERVADA.value, 0),
-                em_uso=movimentacoes.get(StatusMovimentacao.EM_USO.value, 0),
-                encerrada=movimentacoes.get(StatusMovimentacao.ENCERRADA.value, 0),
+                pendente=movimentacoes.get(StatusMovimentacao.PENDENTE.value, 0),
+                aprovada=movimentacoes.get(StatusMovimentacao.APROVADA.value, 0),
+                ativo=movimentacoes.get(StatusMovimentacao.ATIVO.value, 0),
+                aguardando_entrega=movimentacoes.get(
+                    StatusMovimentacao.AGUARDANDO_ENTREGA.value, 0
+                ),
+                entregue=movimentacoes.get(StatusMovimentacao.ENTREGUE.value, 0),
                 cancelada=movimentacoes.get(StatusMovimentacao.CANCELADA.value, 0),
                 total=sum(movimentacoes.values()),
             ),

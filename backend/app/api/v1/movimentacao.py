@@ -1,4 +1,5 @@
-"""Rotas da movimentacao: motorista solicita, portaria libera, recusa e encerra."""
+"""Rotas da movimentacao: solicitante pede e registra hodometros,
+portaria aprova, recusa e confirma a entrega."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -15,7 +16,7 @@ from app.schemas.movimentacao import (
     AnotacaoCriar,
     AnotacaoSaida,
     MovimentacaoEncerrar,
-    MovimentacaoLiberar,
+    MovimentacaoIniciar,
     MovimentacaoSaida,
     MovimentacaoSolicitar,
 )
@@ -23,11 +24,11 @@ from app.services.movimentacao import MovimentacaoServico
 
 router = APIRouter(prefix="/movimentacoes", tags=["movimentacao"])
 
-Solicitante = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.MOTORISTA))]
+Solicitante = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.SOLICITANTE))]
 Portaria = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.PORTARIA))]
 Cancelamento = Annotated[
     Usuario,
-    Depends(exigir_perfis(PerfilUsuario.MOTORISTA, PerfilUsuario.PORTARIA)),
+    Depends(exigir_perfis(PerfilUsuario.SOLICITANTE, PerfilUsuario.PORTARIA)),
 ]
 
 
@@ -47,7 +48,7 @@ def solicitar_veiculo(
     db: Sessao,
     solicitante: Solicitante,
 ) -> MovimentacaoSaida:
-    """Reserva o veiculo no ato do pedido do motorista."""
+    """Deixa a solicitacao pendente para a portaria aprovar."""
     servico = MovimentacaoServico(db)
     movimentacao = servico.solicitar(
         dados,
@@ -77,12 +78,22 @@ def listar_movimentacoes(
     pagina: Annotated[int, Query(ge=1)] = 1,
     tamanho: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> Pagina[MovimentacaoSaida]:
-    """Lista as movimentacoes com filtros e paginacao."""
+    """Lista as movimentacoes com filtros e paginacao.
+
+    O solicitante ve somente as proprias solicitacoes e viagens em andamento.
+    """
     servico = MovimentacaoServico(db)
+    somente_abertas = False
+    usuario_solicitante_id = None
+    if usuario.perfil == PerfilUsuario.SOLICITANTE:
+        usuario_solicitante_id = usuario.id
+        somente_abertas = situacao is None
     itens, total = servico.listar(
         veiculo_id=veiculo_id,
         motorista_id=motorista_id,
+        usuario_solicitante_id=usuario_solicitante_id,
         status=situacao,
+        somente_abertas=somente_abertas,
         atrasada=atrasada,
         inicio=inicio,
         fim=fim,
@@ -111,34 +122,70 @@ def obter_movimentacao(
     return MovimentacaoSaida.model_validate(movimentacao)
 
 
-@router.post("/{movimentacao_id}/liberar", response_model=MovimentacaoSaida)
-def liberar_movimentacao(
+@router.post("/{movimentacao_id}/aprovar", response_model=MovimentacaoSaida)
+def aprovar_movimentacao(
     movimentacao_id: int,
-    dados: MovimentacaoLiberar,
     db: Sessao,
     portaria: Portaria,
 ) -> MovimentacaoSaida:
-    """Aceita a reserva e registra a saida; CNH vencida bloqueia."""
+    """Aceita a solicitacao pendente e reserva o veiculo para o solicitante."""
     servico = MovimentacaoServico(db)
-    movimentacao = servico.liberar(
+    movimentacao = servico.aprovar(
         movimentacao_id,
-        dados,
         usuario_portaria_id=portaria.id,
     )
     servico.rotular(movimentacao)
     return MovimentacaoSaida.model_validate(movimentacao)
 
 
+@router.post("/{movimentacao_id}/iniciar", response_model=MovimentacaoSaida)
+def iniciar_viagem(
+    movimentacao_id: int,
+    dados: MovimentacaoIniciar,
+    db: Sessao,
+    solicitante: Solicitante,
+) -> MovimentacaoSaida:
+    """Solicitante registra o hodometro inicial e comeca a viagem."""
+    servico = MovimentacaoServico(db)
+    movimentacao = servico.iniciar(
+        movimentacao_id,
+        dados,
+        usuario_id=solicitante.id,
+    )
+    servico.rotular(movimentacao)
+    return MovimentacaoSaida.model_validate(movimentacao)
+
+
 @router.post("/{movimentacao_id}/encerrar", response_model=MovimentacaoSaida)
-def encerrar_movimentacao(
+def encerrar_viagem(
     movimentacao_id: int,
     dados: MovimentacaoEncerrar,
     db: Sessao,
+    solicitante: Solicitante,
+) -> MovimentacaoSaida:
+    """Solicitante registra o hodometro final; fica aguardando a portaria."""
+    servico = MovimentacaoServico(db)
+    movimentacao = servico.encerrar(
+        movimentacao_id,
+        dados,
+        usuario_id=solicitante.id,
+    )
+    servico.rotular(movimentacao)
+    return MovimentacaoSaida.model_validate(movimentacao)
+
+
+@router.post("/{movimentacao_id}/confirmar-entrega", response_model=MovimentacaoSaida)
+def confirmar_entrega(
+    movimentacao_id: int,
+    db: Sessao,
     portaria: Portaria,
 ) -> MovimentacaoSaida:
-    """Registra o retorno ao patio e devolve o veiculo a disponivel."""
+    """Confirma o recebimento do veiculo, que volta a ficar disponivel."""
     servico = MovimentacaoServico(db)
-    movimentacao = servico.encerrar(movimentacao_id, dados)
+    movimentacao = servico.confirmar_entrega(
+        movimentacao_id,
+        usuario_portaria_id=portaria.id,
+    )
     servico.rotular(movimentacao)
     return MovimentacaoSaida.model_validate(movimentacao)
 
@@ -149,9 +196,13 @@ def cancelar_movimentacao(
     db: Sessao,
     usuario: Cancelamento,
 ) -> MovimentacaoSaida:
-    """Cancela a reserva e libera o veiculo."""
+    """Cancela a solicitacao pendente."""
     servico = MovimentacaoServico(db)
-    movimentacao = servico.cancelar(movimentacao_id)
+    movimentacao = servico.cancelar(
+        movimentacao_id,
+        usuario_id=usuario.id,
+        perfil=usuario.perfil,
+    )
     servico.rotular(movimentacao)
     return MovimentacaoSaida.model_validate(movimentacao)
 
@@ -162,7 +213,7 @@ def recusar_movimentacao(
     db: Sessao,
     portaria: Portaria,
 ) -> MovimentacaoSaida:
-    """Recusa a reserva; o veiculo volta a ficar disponivel."""
+    """Recusa a solicitacao pendente; o veiculo segue disponivel."""
     servico = MovimentacaoServico(db)
     movimentacao = servico.recusar(movimentacao_id)
     servico.rotular(movimentacao)

@@ -46,6 +46,15 @@ class BiCustoVeiculo(SchemaSaida):
     total: Decimal = Field(ge=0)
 
 
+class BiHodometroVeiculo(SchemaSaida):
+    """Numero atual do hodometro de cada veiculo ativo."""
+
+    veiculo_id: int = Field(gt=0)
+    placa: str
+    modelo: str
+    hodometro_atual: int = Field(ge=0)
+
+
 class BiResumo(SchemaSaida):
     inicio: date
     fim: date
@@ -83,3 +92,4 @@ class BiSaida(SchemaSaida):
     por_status_movimentacao: dict[str, int]
     consumo_por_veiculo: list[BiConsumoVeiculo]
     custo_por_veiculo: list[BiCustoVeiculo]
+    hodometro_por_veiculo: list[BiHodometroVeiculo]

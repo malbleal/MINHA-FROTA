@@ -107,3 +107,20 @@ class VeiculoSaida(SchemaSaida):
     ativo: bool
     criado_em: datetime
     atualizado_em: datetime
+
+
+class HodometroLeitura(SchemaSaida):
+    """Uma leitura do hodometro, de onde ela veio e a que registro se refere."""
+
+    momento: datetime
+    origem: str
+    valor: int
+    referencia_id: int | None = None
+
+
+class HodometroHistorico(SchemaSaida):
+    veiculo_id: int
+    placa: str
+    modelo: str
+    hodometro_atual: int
+    leituras: list[HodometroLeitura]

@@ -87,7 +87,7 @@ class PainelRepositorio:
     def contar_retornos_atrasados(self) -> int:
         consulta = select(func.count(Movimentacao.id)).where(
             Movimentacao.atrasada.is_(True),
-            Movimentacao.status == StatusMovimentacao.EM_USO,
+            Movimentacao.status == StatusMovimentacao.ATIVO,
         )
         return int(self.db.execute(consulta).scalar_one())
 

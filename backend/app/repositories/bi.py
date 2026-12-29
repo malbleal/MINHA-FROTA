@@ -308,4 +308,15 @@ class BiRepositorio:
             Veiculo.id.in_(ids)
         )
         return {int(i): (str(p), str(m)) for i, p, m in self.db.execute(consulta)}
-        
+
+    def hodometro_por_veiculo(self) -> list[tuple[int, str, str, int]]:
+        """Numero atual do hodometro de cada veiculo ativo, por placa."""
+        consulta = (
+            select(Veiculo.id, Veiculo.placa, Veiculo.modelo, Veiculo.hodometro_atual)
+            .where(Veiculo.ativo.is_(True))
+            .order_by(Veiculo.placa)
+        )
+        return [
+            (int(i), str(p), str(m), int(h))
+            for i, p, m, h in self.db.execute(consulta)
+        ]

@@ -8,7 +8,12 @@ from app.models.enums import StatusVeiculo
 from app.models.veiculo import Veiculo
 from app.repositories.movimentacao import MovimentacaoRepositorio
 from app.repositories.veiculo import VeiculoRepositorio
-from app.schemas.veiculo import VeiculoAtualizar, VeiculoCriar
+from app.schemas.veiculo import (
+    HodometroHistorico,
+    HodometroLeitura,
+    VeiculoAtualizar,
+    VeiculoCriar,
+)
 
 
 class VeiculoServico:
@@ -25,7 +30,29 @@ class VeiculoServico:
             raise NaoEncontrado("Veiculo nao encontrado.")
         return veiculo
 
-    def criar(self, dados: VeiculoCriar) -> Veiculo:
+    def hodometro(self, veiculo_id: int) -> HodometroHistorico:
+        """Historico do hodometro do veiculo, do mais recente ao mais antigo."""
+        veiculo = self.obter(veiculo_id)
+        leituras = [
+            HodometroLeitura(
+                momento=momento,
+                origem=origem,
+                valor=valor,
+                referencia_id=referencia_id,
+            )
+            for momento, origem, valor, referencia_id in (
+                self.veiculos.leituras_hodometro(veiculo.id)
+            )
+        ]
+        return HodometroHistorico(
+            veiculo_id=veiculo.id,
+            placa=veiculo.placa,
+            modelo=veiculo.modelo,
+            hodometro_atual=veiculo.hodometro_atual,
+            leituras=leituras,
+        )
+
+    def criar(self, dados: VeiculoCriar, usuario_id: int | None = None) -> Veiculo:
         valores = dados.model_dump()
         if self.veiculos.existe_placa(valores["placa"]):
             raise Conflito(f"Placa ja cadastrada: {valores['placa']}.")
@@ -33,10 +60,15 @@ class VeiculoServico:
         if renavam and self.veiculos.existe_renavam(renavam):
             raise Conflito(f"Renavam ja cadastrado: {renavam}.")
         veiculo = self.veiculos.criar(valores)
+        self.veiculos.registrar_leitura(
+            veiculo.id, veiculo.hodometro_atual, "cadastro", usuario_id
+        )
         self.db.commit()
         return veiculo
 
-    def atualizar(self, veiculo_id: int, dados: VeiculoAtualizar) -> Veiculo:
+    def atualizar(
+        self, veiculo_id: int, dados: VeiculoAtualizar, usuario_id: int | None = None
+    ) -> Veiculo:
         veiculo = self.obter(veiculo_id)
         valores = dados.model_dump(exclude_unset=True)
 
@@ -49,11 +81,18 @@ class VeiculoServico:
         if renavam and self.veiculos.existe_renavam(renavam, ignorar_id=veiculo.id):
             raise Conflito(f"Renavam ja cadastrado: {renavam}.")
 
+        anterior = veiculo.hodometro_atual
         novo_hodometro = valores.get("hodometro_atual")
-        if novo_hodometro is not None and novo_hodometro < veiculo.hodometro_atual:
+        if novo_hodometro is not None and novo_hodometro < anterior:
             raise RegraNegada("Hodometro nao pode retroceder.")
 
         self.veiculos.atualizar(veiculo, valores)
+
+        if novo_hodometro is not None and novo_hodometro != anterior:
+            self.veiculos.registrar_leitura(
+                veiculo.id, novo_hodometro, "ajuste", usuario_id
+            )
+
         self.db.commit()
         return veiculo
 

@@ -9,7 +9,7 @@ class PerfilUsuario(str, enum.Enum):
     ADMINISTRADOR = "administrador"
     GESTOR = "gestor"
     PORTARIA = "portaria"
-    MOTORISTA = "motorista"
+    SOLICITANTE = "solicitante"
 
 
 class StatusVeiculo(str, enum.Enum):
@@ -21,11 +21,13 @@ class StatusVeiculo(str, enum.Enum):
 
 
 class StatusMovimentacao(str, enum.Enum):
-    RESERVADA = "reservada"
-    EM_USO = "em_uso"
-    ENCERRADA = "encerrada"
-    CANCELADA = "cancelada"
+    PENDENTE = "pendente"
+    APROVADA = "aprovada"
+    ATIVO = "ativo"
+    AGUARDANDO_ENTREGA = "aguardando_entrega"
+    ENTREGUE = "entregue"
     RECUSADA = "recusada"
+    CANCELADA = "cancelada"
 
 
 class MomentoVistoria(str, enum.Enum):

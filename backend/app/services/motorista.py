@@ -107,7 +107,7 @@ class MotoristaServico:
         usuario = self.db.get(Usuario, usuario_id)
         if usuario is None:
             raise NaoEncontrado("Usuario nao encontrado.")
-        if usuario.perfil is not PerfilUsuario.MOTORISTA:
-            raise RegraNegada("O usuario vinculado precisa ter perfil motorista.")
+        if usuario.perfil is not PerfilUsuario.SOLICITANTE:
+            raise RegraNegada("O usuario vinculado precisa ter perfil solicitante.")
         if self.motoristas.existe_usuario(usuario_id, ignorar_id=ignorar_id):
             raise Conflito("Usuario ja vinculado a outro motorista.")

@@ -28,11 +28,11 @@ from app.services.ocorrencia import OcorrenciaServico
 
 router = APIRouter(prefix="/ocorrencias", tags=["ocorrencia"])
 
-Registrante = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.MOTORISTA))]
+Registrante = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.SOLICITANTE))]
 Portaria = Annotated[Usuario, Depends(exigir_perfis(PerfilUsuario.PORTARIA))]
 Anexador = Annotated[
     Usuario,
-    Depends(exigir_perfis(PerfilUsuario.MOTORISTA, PerfilUsuario.PORTARIA)),
+    Depends(exigir_perfis(PerfilUsuario.SOLICITANTE, PerfilUsuario.PORTARIA)),
 ]
 
 

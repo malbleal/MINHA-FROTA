@@ -9,7 +9,12 @@ from app.api.deps import Sessao, UsuarioAtual, exigir_perfis
 from app.models.enums import PerfilUsuario, StatusVeiculo
 from app.models.usuario import Usuario
 from app.schemas.common import Pagina
-from app.schemas.veiculo import VeiculoAtualizar, VeiculoCriar, VeiculoSaida
+from app.schemas.veiculo import (
+    HodometroHistorico,
+    VeiculoAtualizar,
+    VeiculoCriar,
+    VeiculoSaida,
+)
 from app.services.veiculo import VeiculoServico
 
 router = APIRouter(prefix="/veiculos", tags=["veiculo"])
@@ -28,7 +33,7 @@ def criar_veiculo(
     gestor: Gestor,
 ) -> VeiculoSaida:
     """Cadastra o veiculo e recusa placa ou renavam repetidos."""
-    veiculo = VeiculoServico(db).criar(dados)
+    veiculo = VeiculoServico(db).criar(dados, usuario_id=gestor.id)
     return VeiculoSaida.model_validate(veiculo)
 
 
@@ -69,6 +74,16 @@ def obter_veiculo(
     return VeiculoSaida.model_validate(veiculo)
 
 
+@router.get("/{veiculo_id}/hodometro", response_model=HodometroHistorico)
+def historico_hodometro(
+    veiculo_id: int,
+    db: Sessao,
+    usuario: UsuarioAtual,
+) -> HodometroHistorico:
+    """Devolve o historico do hodometro do veiculo, do mais recente ao mais antigo."""
+    return VeiculoServico(db).hodometro(veiculo_id)
+
+
 @router.patch("/{veiculo_id}", response_model=VeiculoSaida)
 def atualizar_veiculo(
     veiculo_id: int,
@@ -76,8 +91,8 @@ def atualizar_veiculo(
     db: Sessao,
     gestor: Gestor,
 ) -> VeiculoSaida:
-    """Altera apenas os campos enviados e recusa hodometro regressivo."""
-    veiculo = VeiculoServico(db).atualizar(veiculo_id, dados)
+    """Altera apenas os campos enviados, recusa hodometro regressivo e registra o ajuste."""
+    veiculo = VeiculoServico(db).atualizar(veiculo_id, dados, usuario_id=gestor.id)
     return VeiculoSaida.model_validate(veiculo)
 
 

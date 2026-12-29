@@ -24,13 +24,13 @@ class UsuarioCriar(SchemaEntrada):
 
     @model_validator(mode="after")
     def validar_motorista(self) -> "UsuarioCriar":
-        if self.perfil is PerfilUsuario.MOTORISTA and self.motorista is None:
+        if self.perfil is PerfilUsuario.SOLICITANTE and self.motorista is None:
             raise ValueError(
-                "Para o perfil motorista, informe os dados do motorista "
-                "(cpf, cnh_numero, cnh_categoria e cnh_validade)."
+                "Para o perfil Solicitante, informe os dados do motorista "
+                "(CNH) que sera vinculado."
             )
-        if self.perfil is not PerfilUsuario.MOTORISTA and self.motorista is not None:
-            raise ValueError("Dados de motorista so sao aceitos para o perfil motorista.")
+        if self.perfil is not PerfilUsuario.SOLICITANTE and self.motorista is not None:
+            raise ValueError("Dados de motorista so sao aceitos para o perfil Solicitante.")
         return self
 
 
