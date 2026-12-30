@@ -24,6 +24,7 @@ from app.schemas.movimentacao import (
     MovimentacaoIniciar,
     MovimentacaoSolicitar,
 )
+from app.services.destino import DestinoServico
 
 HORA_LIMITE_EXPEDIENTE = time(22, 0)
 
@@ -36,6 +37,7 @@ class MovimentacaoServico:
         self.movimentacoes = MovimentacaoRepositorio(db)
         self.veiculos = VeiculoRepositorio(db)
         self.motoristas = MotoristaRepositorio(db)
+        self.destinos = DestinoServico(db)
 
     def obter(self, movimentacao_id: int) -> Movimentacao:
         movimentacao = self.movimentacoes.obter(movimentacao_id)
@@ -78,6 +80,7 @@ class MovimentacaoServico:
                 "status": StatusMovimentacao.PENDENTE,
             }
         )
+        self.destinos.registrar_da_solicitacao(movimentacao.id, dados.destinos)
         self.db.commit()
         return movimentacao
 
@@ -492,8 +495,13 @@ class MovimentacaoServico:
                 ).scalars()
             )
 
+        destinos = self.destinos.nomes_por_movimentacoes(
+            [item.id for item in lista]
+        )
+
         for item in lista:
             item.motorista_nome = nomes.get(item.motorista_id)
             item.veiculo_placa = placas.get(item.veiculo_id)
             item.veiculo_marca_modelo = modelos.get(item.veiculo_id)
             item.tem_anotacao = item.id in com_anotacao
+            item.destinos = destinos.get(item.id, [])

@@ -65,8 +65,7 @@ function painelRender(dados) {
       `${painelTexto(motorista.nome)} - categoria ${painelTexto(motorista.cnh_categoria)} vence em ${painelTexto(motorista.cnh_validade)} (${painelTexto(motorista.cnh_situacao)})`),
     painelLista('Documentos a vencer', dados.alertas_documentos || [], (documento) =>
       `Veiculo ${painelTexto(documento.veiculo_id)} - ${painelTexto(documento.tipo)} valido ate ${painelTexto(documento.validade)}`),
-    painelLista('Movimentacoes recentes', dados.movimentacoes_recentes || [], (movimentacao) =>
-      `#${painelTexto(movimentacao.id)} veiculo ${painelTexto(movimentacao.veiculo_id)} - ${painelTexto(movimentacao.status)}`),
+
   ];
   document.getElementById('painel-alertas').innerHTML = alertas.join('');
 

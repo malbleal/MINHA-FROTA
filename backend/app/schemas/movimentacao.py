@@ -18,6 +18,7 @@ class MovimentacaoSolicitar(SchemaEntrada):
     """Pedido de veiculo. O solicitante vem da sessao, nunca do corpo."""
 
     veiculo_id: int
+    destinos: list[str] = Field(default_factory=list)
 
 
 class MovimentacaoIniciar(SchemaEntrada):
@@ -49,6 +50,7 @@ class MovimentacaoSaida(SchemaSaida):
     hodometro_retorno: int | None
     atrasada: bool
     tem_anotacao: bool = False
+    destinos: list[str] = Field(default_factory=list)
     criado_em: datetime
     atualizado_em: datetime
 
