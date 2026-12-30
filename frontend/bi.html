@@ -32,25 +32,39 @@
   </header>
 
   <main id="conteudo" hidden>
-    <section class="cartao bi-filtros">
-      <h2>Periodo</h2>
-      <div class="grade">
-        <label>Inicio <input id="filtro-inicio" type="date" /></label>
-        <label>Fim <input id="filtro-fim" type="date" /></label>
-      </div>
-      <div class="bi-atalhos">
-        <button type="button" class="secundario" data-dias="7">7 dias</button>
-        <button type="button" class="secundario" data-dias="30">30 dias</button>
-        <button type="button" class="secundario" data-dias="90">90 dias</button>
-        <button type="button" class="secundario" data-mes="1">Mes atual</button>
-      </div>
-      <div class="bi-acoes">
-        <button id="aplicar" type="button">Aplicar</button>
-        <button id="exportar" type="button" class="secundario">Exportar CSV</button>
-        <button id="imprimir" type="button" class="secundario">Imprimir</button>
+    <section class="cartao bi-topo">
+      <div class="bi-topo-linha">
+        <button id="abrir-periodo" type="button">Definir Periodo</button>
+        <p class="bi-periodo-atual" id="bi-periodo-atual"></p>
+        <div class="bi-acoes">
+          <button id="exportar" type="button" class="secundario">Exportar CSV</button>
+          <button id="imprimir" type="button" class="secundario">Imprimir</button>
+        </div>
       </div>
       <p class="nota" id="bi-estado">Carregando...</p>
     </section>
+
+    <p class="bi-impressao-periodo" id="bi-impressao-periodo"></p>
+
+    <dialog class="modal" id="modal-periodo" style="width: min(900px, calc(100vw - 2rem));">
+      <section class="cartao modal-cartao">
+        <h2>Definir Periodo</h2>
+        <div class="grade">
+          <label>Inicio <input id="filtro-inicio" type="date" /></label>
+          <label>Fim <input id="filtro-fim" type="date" /></label>
+        </div>
+        <div class="bi-atalhos">
+          <button type="button" class="secundario" data-dias="7">7 dias</button>
+          <button type="button" class="secundario" data-dias="30">30 dias</button>
+          <button type="button" class="secundario" data-dias="90">90 dias</button>
+          <button type="button" class="secundario" data-mes="1">Mes atual</button>
+        </div>
+        <div class="modal-acoes">
+          <button id="aplicar" type="button">Aplicar</button>
+          <button id="fechar-periodo" type="button" class="secundario">Fechar</button>
+        </div>
+      </section>
+    </dialog>
 
     <section class="bi-kpis" id="bi-kpis"></section>
 

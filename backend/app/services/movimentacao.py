@@ -168,11 +168,12 @@ class MovimentacaoServico:
         dados: MovimentacaoIniciar,
         *,
         usuario_id: int,
+        perfil: PerfilUsuario | None = None,
     ) -> Movimentacao:
         movimentacao = self.movimentacoes.obter_para_atualizacao(movimentacao_id)
         if movimentacao is None:
             raise NaoEncontrado("Movimentacao nao encontrada.")
-        self._garantir_solicitante(movimentacao, usuario_id)
+        self._garantir_solicitante(movimentacao, usuario_id, perfil)
         if movimentacao.status != StatusMovimentacao.APROVADA:
             raise Conflito(
                 "Somente movimentacao aprovada pode iniciar viagem "
@@ -222,11 +223,12 @@ class MovimentacaoServico:
         dados: MovimentacaoEncerrar,
         *,
         usuario_id: int,
+        perfil: PerfilUsuario | None = None,
     ) -> Movimentacao:
         movimentacao = self.movimentacoes.obter_para_atualizacao(movimentacao_id)
         if movimentacao is None:
             raise NaoEncontrado("Movimentacao nao encontrada.")
-        self._garantir_solicitante(movimentacao, usuario_id)
+        self._garantir_solicitante(movimentacao, usuario_id, perfil)
         if movimentacao.status != StatusMovimentacao.ATIVO:
             raise Conflito(
                 "Somente viagem ativa pode ser encerrada "
@@ -285,6 +287,7 @@ class MovimentacaoServico:
             movimentacao,
             {
                 "status": StatusMovimentacao.ENTREGUE,
+                "encerrada_em": datetime.now(timezone.utc),
                 "usuario_portaria_id": usuario_portaria_id,
             },
         )
@@ -318,8 +321,15 @@ class MovimentacaoServico:
         self.db.commit()
         return movimentacao
 
-    def _garantir_solicitante(self, movimentacao: Movimentacao, usuario_id: int) -> None:
+    def _garantir_solicitante(
+        self,
+        movimentacao: Movimentacao,
+        usuario_id: int,
+        perfil: PerfilUsuario | None = None,
+    ) -> None:
         """Somente o solicitante da movimentacao registra hodometros e encerra."""
+        if perfil is PerfilUsuario.ADMINISTRADOR:
+            return
         if movimentacao.usuario_solicitante_id != usuario_id:
             raise RegraNegada(
                 "Somente o solicitante da movimentacao pode fazer isso."

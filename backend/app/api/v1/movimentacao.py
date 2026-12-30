@@ -149,6 +149,7 @@ def iniciar_viagem(
         movimentacao_id,
         dados,
         usuario_id=solicitante.id,
+        perfil=solicitante.perfil,
     )
     servico.rotular(movimentacao)
     return MovimentacaoSaida.model_validate(movimentacao)
@@ -167,6 +168,7 @@ def encerrar_viagem(
         movimentacao_id,
         dados,
         usuario_id=solicitante.id,
+        perfil=solicitante.perfil,
     )
     servico.rotular(movimentacao)
     return MovimentacaoSaida.model_validate(movimentacao)

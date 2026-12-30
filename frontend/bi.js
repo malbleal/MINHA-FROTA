@@ -447,15 +447,38 @@
     }
   }
 
+  function dataBR(iso) {
+    if (!iso || iso.length < 10) return iso || '';
+    const partes = iso.split('-');
+    return partes[2] + '/' + partes[1] + '/' + partes[0];
+  }
+
+  function atualizarPeriodo(inicio, fim) {
+    const texto = 'Periodo: ' + dataBR(inicio) + ' a ' + dataBR(fim);
+    $('#bi-periodo-atual').textContent = texto;
+    $('#bi-impressao-periodo').textContent = texto;
+  }
+
   function aplicarPeriodo(inicio, fim) {
     estado.inicio = inicio;
     estado.fim = fim;
     $('#filtro-inicio').value = inicio;
     $('#filtro-fim').value = fim;
+    atualizarPeriodo(inicio, fim);
     carregar();
   }
 
   function ligarEventos() {
+    const modalPeriodo = $('#modal-periodo');
+    $('#abrir-periodo').addEventListener('click', function () {
+      modalPeriodo.showModal();
+    });
+    $('#fechar-periodo').addEventListener('click', function () {
+      modalPeriodo.close();
+    });
+    modalPeriodo.addEventListener('click', function (evento) {
+      if (evento.target === modalPeriodo) modalPeriodo.close();
+    });
     $('#aplicar').addEventListener('click', function () {
       const inicio = $('#filtro-inicio').value;
       const fim = $('#filtro-fim').value;
@@ -464,12 +487,14 @@
         return;
       }
       aplicarPeriodo(inicio, fim);
+      modalPeriodo.close();
     });
 
     document.querySelectorAll('[data-dias]').forEach(function (botao) {
       botao.addEventListener('click', function () {
         const dias = Number(botao.dataset.dias);
         aplicarPeriodo(isoMenos(dias), isoHoje());
+        modalPeriodo.close();
       });
     });
 
@@ -477,6 +502,7 @@
       botao.addEventListener('click', function () {
         const hoje = isoHoje();
         aplicarPeriodo(hoje.slice(0, 8) + '01', hoje);
+        modalPeriodo.close();
       });
     });
 

@@ -61,6 +61,16 @@ function dataHora(valor) {
   return data.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+function horaRetorno(movimentacao) {
+  if (!movimentacao || !movimentacao.encerrada_em) return '-';
+  const retorno = new Date(movimentacao.encerrada_em);
+  if (Number.isNaN(retorno.getTime())) return String(movimentacao.encerrada_em);
+  const solicitada = new Date(movimentacao.solicitada_em);
+  const mesmoDia = solicitada.toLocaleDateString('pt-BR') === retorno.toLocaleDateString('pt-BR');
+  if (mesmoDia) return retorno.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return retorno.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
 function moeda(valor) {
   const numero = Number(valor);
   if (!Number.isFinite(numero)) return texto(valor);
@@ -75,8 +85,10 @@ function selo(valor) {
 }
 
 function pode(acao) {
+  if (!estado.sessao) return false;
+  if (estado.sessao.perfil === 'administrador') return true;
   const perfis = PODE[acao];
-  if (!perfis || !estado.sessao) return false;
+  if (!perfis) return false;
   return perfis.includes(estado.sessao.perfil);
 }
 
@@ -674,7 +686,7 @@ function acoesMovimentacao(movimentacao) {
         },
       },
     ];
-    if (estado.sessao && estado.sessao.perfil === 'solicitante') {
+    if (estado.sessao && (estado.sessao.perfil === 'solicitante' || estado.sessao.perfil === 'administrador')) {
       botoes.push({
         rotulo: 'Cancelar',
         acao: 'cancelar',
@@ -785,26 +797,57 @@ function acoesMovimentacao(movimentacao) {
       {
         rotulo: 'Anotar',
         acao: 'anotar',
-        aoClicar: async () => {
-          const valor = await abrirModal({
-            titulo: 'Motivo da recusa',
-            texto: `Movimentacao #${movimentacao.id}`,
-            rotulo: 'Motivo da recusa',
-            confirmar: 'Anotar',
-            validar: (bruto) => (bruto.trim() ? '' : 'Escreva o motivo da recusa.'),
-          });
-          if (valor === null) return;
-          try {
-            await requisitar('POST', `/movimentacoes/${movimentacao.id}/anotacoes`, { texto: valor.trim() });
-            await carregarMovimentacoes(estado.movimentacoes.pagina);
-          } catch (erro) {
-            avisarErro(erro.message);
-          }
-        },
+        aoClicar: () => escolherMotivoRecusa(movimentacao),
       },
     ];
   }
   return [];
+}
+
+const MOTIVOS_RECUSA = [
+  'Carro indisponivel',
+  'Carro nao liberado pelo gestor',
+  'Carro em manutencao',
+];
+
+function escolherMotivoRecusa(movimentacao) {
+  const dialogo = document.createElement('dialog');
+  dialogo.className = 'modal';
+  dialogo.innerHTML = [
+    '<div class="modal-cartao">',
+    `<h2 class="modal-titulo">Motivo da recusa - #${movimentacao.id}</h2>`,
+    '<p class="modal-texto">Escolha o motivo pre-definido da recusa.</p>',
+    '<div class="modal-motivos"></div>',
+    '<div class="modal-acoes"><button type="button" class="secundario modal-cancelar">Cancelar</button></div>',
+    '</div>',
+  ].join('');
+  document.body.appendChild(dialogo);
+
+  const fechar = () => dialogo.remove();
+  $('.modal-cancelar', dialogo).addEventListener('click', fechar);
+  dialogo.addEventListener('click', (evento) => {
+    if (evento.target === dialogo) fechar();
+  });
+  dialogo.showModal();
+
+  const acoes = $('.modal-motivos', dialogo);
+  acoes.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+  MOTIVOS_RECUSA.forEach((motivo) => {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.textContent = motivo;
+    botao.addEventListener('click', async () => {
+      try {
+        await requisitar('POST', `/movimentacoes/${movimentacao.id}/anotacoes`, { texto: motivo });
+        fechar();
+        await carregarMovimentacoes(estado.movimentacoes.pagina);
+      } catch (erro) {
+        fechar();
+        avisarErro(erro.message);
+      }
+    });
+    acoes.appendChild(botao);
+  });
 }
 
 async function abrirAnotacoes(movimentacao) {
@@ -871,7 +914,7 @@ function renderMovimentacoes() {
       dataHora(movimentacao.solicitada_em),
       movimentacao.hodometro_saida === null ? '-' : movimentacao.hodometro_saida,
       movimentacao.hodometro_retorno === null ? '-' : movimentacao.hodometro_retorno,
-      movimentacao.atrasada ? 'sim' : 'nao',
+      horaRetorno(movimentacao),
       acoes,
     ]));
   });
@@ -915,7 +958,8 @@ async function carregarDestaqueMovimentacoes() {
       movimentacao.veiculo_placa || movimentacao.veiculo_id,
       movimentacao.motorista_nome || movimentacao.motorista_id,
       selo(movimentacao.status),
-      dataHora(movimentacao.solicitada_em)
+      dataHora(movimentacao.solicitada_em),
+      celulaAcoes(acoesMovimentacao(movimentacao))
     ]));
   });
 }
@@ -2559,4 +2603,37 @@ document.addEventListener('DOMContentLoaded', iniciar);
     }
     aplicar();
   });
+})();
+
+/* === Atualizacao automatica: recarrega a aba ativa sem F5 === */
+(function () {
+  'use strict';
+
+  const INTERVALO_ATUALIZACAO_MS = 15000;
+
+  function tick() {
+    if (typeof estado === 'undefined' || !estado.sessao) return;
+    if (document.hidden) return;
+    if (document.querySelector('dialog[open]')) return;
+    const aba = estado.aba;
+    if (aba === 'movimentacoes') {
+      carregarMovimentacoes(estado.movimentacoes.pagina).catch(() => {});
+    } else if (aba === 'veiculos') {
+      carregarVeiculos(estado.veiculos.pagina).catch(() => {});
+    } else if (aba === 'abastecimentos') {
+      carregarAbastecimentos(estado.abastecimentos.pagina).catch(() => {});
+    } else if (aba === 'ocorrencias') {
+      carregarOcorrencias(estado.ocorrencias.pagina).catch(() => {});
+    } else if (aba === 'manutencoes') {
+      carregarManutencoes(estado.manutencoes.pagina).catch(() => {});
+    } else if (aba === 'painel') {
+      if (typeof carregarPainel === 'function') carregarPainel();
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) tick();
+  });
+
+  setInterval(tick, INTERVALO_ATUALIZACAO_MS);
 })();

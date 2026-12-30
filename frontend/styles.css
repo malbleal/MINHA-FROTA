@@ -167,7 +167,7 @@ label {
 }
 
 .tabela th, .tabela td {
-  text-align: left;
+  text-align: center;
   padding: 0.45rem 0.5rem;
   border-bottom: 1px solid var(--borda);
   vertical-align: middle;
@@ -185,7 +185,7 @@ label {
 .tabela tbody tr:last-child td { border-bottom: none; }
 .tabela tbody tr:hover { background: rgba(61, 139, 253, 0.06); }
 
-td.acoes { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+td.acoes { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: center; }
 td.acoes button { padding: 0.25rem 0.5rem; font-size: 0.78rem; min-height: 30px; }
 
 .vazio { color: var(--texto-fraco); text-align: center; padding: 1.25rem; }
