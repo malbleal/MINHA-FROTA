@@ -26,11 +26,12 @@ def obter_bi(
     inicio: date | None = None,
     fim: date | None = None,
     limite: Limite = 10,
+    veiculo_id: int | None = None,
 ) -> BiSaida:
     """Devolve resumo, serie diaria, quebras e rankings do periodo."""
     servico = BiServico(db)
     inicial, final = servico.periodo(inicio, fim)
-    return servico.completo(inicial, final, limite)
+    return servico.completo(inicial, final, limite, veiculo_id)
 
 
 @router.get("/resumo", response_model=BiResumo)
@@ -39,11 +40,12 @@ def obter_resumo(
     usuario: Gestor,
     inicio: date | None = None,
     fim: date | None = None,
+    veiculo_id: int | None = None,
 ) -> BiResumo:
     """Devolve apenas os numeros consolidados do periodo."""
     servico = BiServico(db)
     inicial, final = servico.periodo(inicio, fim)
-    return servico.resumo(inicial, final)
+    return servico.resumo(inicial, final, veiculo_id)
 
 
 @router.get("/exportar.csv", response_class=Response)
@@ -52,11 +54,12 @@ def exportar_bi(
     usuario: Gestor,
     inicio: date | None = None,
     fim: date | None = None,
+    veiculo_id: int | None = None,
 ) -> Response:
     """Baixa o BI do periodo em CSV separado por ponto e virgula."""
     servico = BiServico(db)
     inicial, final = servico.periodo(inicio, fim)
-    conteudo = servico.csv(inicial, final)
+    conteudo = servico.csv(inicial, final, veiculo_id)
     nome = f"bi_{inicial.isoformat()}_{final.isoformat()}.csv"
     return Response(
         content=conteudo.encode("utf-8"),

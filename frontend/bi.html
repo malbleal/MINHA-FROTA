@@ -36,6 +36,11 @@
       <div class="bi-topo-linha">
         <button id="abrir-periodo" type="button">Definir Periodo</button>
         <p class="bi-periodo-atual" id="bi-periodo-atual"></p>
+        <label class="bi-veiculo-caixa" for="filtro-veiculo">Veiculo
+          <select id="filtro-veiculo">
+            <option value="">TODOS</option>
+          </select>
+        </label>
         <div class="bi-acoes">
           <button id="exportar" type="button" class="secundario">Exportar CSV</button>
           <button id="imprimir" type="button" class="secundario">Imprimir</button>
@@ -92,7 +97,7 @@
       <p class="nota">Km rodados vem das movimentacoes encerradas no periodo.</p>
       <table class="tabela">
         <thead>
-          <tr><th>Veiculo</th><th>Placa</th><th>Modelo</th><th>Abastecimentos</th><th>Litros</th><th>Valor</th><th>Km</th><th>Km/l</th><th>Custo/km</th></tr>
+          <tr><th>ID Veiculo</th><th>Placa</th><th>Marca/Modelo</th><th>Abastecimentos</th><th>Litros</th><th>Valor</th><th>Km</th><th>Km/l</th><th>Custo/km</th></tr>
         </thead>
         <tbody id="corpo-consumo"></tbody>
       </table>
@@ -102,7 +107,7 @@
       <h2>Custo por veiculo</h2>
       <table class="tabela">
         <thead>
-          <tr><th>Veiculo</th><th>Placa</th><th>Modelo</th><th>Abastecimento</th><th>Manutencao</th><th>Total</th></tr>
+          <tr><th>ID Veiculo</th><th>Placa</th><th>Marca/Modelo</th><th>Abastecimento</th><th>Manutencao</th><th>Total</th></tr>
         </thead>
         <tbody id="corpo-custo"></tbody>
       </table>
@@ -113,7 +118,7 @@
       <p class="nota">Numero atual do hodometro de cada veiculo ativo.</p>
       <table class="tabela">
         <thead>
-          <tr><th>Veiculo</th><th>Placa</th><th>Modelo</th><th>Hodometro atual</th></tr>
+          <tr><th>ID Veiculo</th><th>Placa</th><th>Marca/Modelo</th><th>Hodometro atual</th></tr>
         </thead>
         <tbody id="corpo-hodometro"></tbody>
       </table>
