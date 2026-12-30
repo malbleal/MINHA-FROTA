@@ -128,16 +128,61 @@
   opacity: 0.85;
 }
 
+.bi-topo-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.bi-topo-linha .bi-acoes { margin-top: 0; }
+
+.bi-periodo-atual {
+  flex: 1 1 auto;
+  margin: 0;
+  font-weight: 600;
+}
+
+.bi-impressao-periodo {
+  display: none;
+}
+
 @media print {
   .topo .usuario,
-  .bi-filtros .bi-atalhos,
-  .bi-filtros .bi-acoes,
+  .bi-topo,
+  #modal-periodo,
   #carregando {
     display: none !important;
+  }
+
+  .bi-impressao-periodo {
+    display: block;
+    margin: 0 0 12px;
+    font-weight: 700;
+    text-align: center;
   }
 
   .cartao,
   .bi-kpi {
     break-inside: avoid;
   }
+}
+
+.bi-veiculo-caixa {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bi-veiculo-caixa select {
+  padding: 8px 10px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  max-width: 240px;
 }

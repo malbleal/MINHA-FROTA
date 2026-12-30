@@ -10,7 +10,7 @@
   const INTEIRO = new Intl.NumberFormat('pt-BR');
   const CORES = ['#4f9cf9', '#f2a541', '#e05c5c', '#4fbf8b', '#9b7bf0', '#8a8f98'];
 
-  const estado = { dados: null, inicio: '', fim: '' };
+  const estado = { dados: null, inicio: '', fim: '', veiculoId: '' };
 
   function $(seletor) {
     return document.querySelector(seletor);
@@ -279,6 +279,7 @@
       kpi('Km rodados', inteiro(r.km_rodados), 'movimentacoes encerradas'),
       kpi('Litros', decimal(r.litros_total, 1), r.abastecimentos_total + ' abastecimento(s)'),
       kpi('Combustivel', moeda(r.valor_abastecimento), 'preco medio ' + moeda(r.preco_medio_litro)),
+      kpi('Km por litro', decimal(r.km_por_litro, 2), 'media do periodo'),
       kpi('Manutencao', moeda(r.valor_manutencao), r.ordens_concluidas + ' ordem(ns) concluida(s)'),
       kpi('Custo por km', moeda(r.custo_por_km), 'total ' + moeda(r.custo_total)),
     ].join('');
@@ -337,6 +338,10 @@
     }).join('');
   }
 
+  function marcaModelo(item) {
+    return [item.marca, item.modelo].filter(Boolean).join(' ') || '-';
+  }
+
   function renderTabelas(dados) {
     const consumo = $('#corpo-consumo');
     if (!dados.consumo_por_veiculo.length) {
@@ -346,7 +351,7 @@
         return '<tr>' + celulas([
           item.veiculo_id,
           item.placa,
-          item.modelo,
+          marcaModelo(item),
           item.abastecimentos,
           decimal(item.litros, 1),
           moeda(item.valor),
@@ -365,7 +370,7 @@
         return '<tr>' + celulas([
           item.veiculo_id,
           item.placa,
-          item.modelo,
+          marcaModelo(item),
           moeda(item.abastecimento),
           moeda(item.manutencao),
           moeda(item.total),
@@ -381,7 +386,7 @@
         return '<tr>' + celulas([
           item.veiculo_id,
           item.placa,
-          item.modelo,
+          marcaModelo(item),
           inteiro(item.hodometro_atual),
         ]) + '</tr>';
       }).join('');
@@ -398,6 +403,7 @@
     const params = new URLSearchParams();
     if (estado.inicio) params.set('inicio', estado.inicio);
     if (estado.fim) params.set('fim', estado.fim);
+    if (estado.veiculoId) params.set('veiculo_id', estado.veiculoId);
     return params;
   }
 
@@ -447,15 +453,61 @@
     }
   }
 
+  async function carregarVeiculos() {
+    const seletor = $('#filtro-veiculo');
+    if (!seletor) return;
+    try {
+      const resposta = await fetch(API + '/veiculos?pagina=1&tamanho=100', {
+        headers: { 'X-Codigo-Acesso': sessionStorage.getItem(CHAVE_CODIGO) || '' },
+      });
+      const dados = await resposta.json();
+      if (!resposta.ok) {
+        throw new Error(dados && dados.detalhe ? dados.detalhe : String(resposta.status));
+      }
+      const itens = dados.itens || [];
+      seletor.innerHTML = '<option value="">TODOS</option>' + itens.map(function (item) {
+        var nome = [item.marca, item.modelo].filter(Boolean).join(' ') || '-';
+        return '<option value="' + item.id + '">' + escapar(item.placa + ' - ' + nome) + '</option>';
+      }).join('');
+      seletor.value = estado.veiculoId;
+    } catch (erro) {
+      seletor.innerHTML = '<option value="">TODOS</option>';
+      seletor.value = '';
+    }
+  }
+
+  function dataBR(iso) {
+    if (!iso || iso.length < 10) return iso || '';
+    const partes = iso.split('-');
+    return partes[2] + '/' + partes[1] + '/' + partes[0];
+  }
+
+  function atualizarPeriodo(inicio, fim) {
+    const texto = 'Periodo: ' + dataBR(inicio) + ' a ' + dataBR(fim);
+    $('#bi-periodo-atual').textContent = texto;
+    $('#bi-impressao-periodo').textContent = texto;
+  }
+
   function aplicarPeriodo(inicio, fim) {
     estado.inicio = inicio;
     estado.fim = fim;
     $('#filtro-inicio').value = inicio;
     $('#filtro-fim').value = fim;
+    atualizarPeriodo(inicio, fim);
     carregar();
   }
 
   function ligarEventos() {
+    const modalPeriodo = $('#modal-periodo');
+    $('#abrir-periodo').addEventListener('click', function () {
+      modalPeriodo.showModal();
+    });
+    $('#fechar-periodo').addEventListener('click', function () {
+      modalPeriodo.close();
+    });
+    modalPeriodo.addEventListener('click', function (evento) {
+      if (evento.target === modalPeriodo) modalPeriodo.close();
+    });
     $('#aplicar').addEventListener('click', function () {
       const inicio = $('#filtro-inicio').value;
       const fim = $('#filtro-fim').value;
@@ -464,12 +516,14 @@
         return;
       }
       aplicarPeriodo(inicio, fim);
+      modalPeriodo.close();
     });
 
     document.querySelectorAll('[data-dias]').forEach(function (botao) {
       botao.addEventListener('click', function () {
         const dias = Number(botao.dataset.dias);
         aplicarPeriodo(isoMenos(dias), isoHoje());
+        modalPeriodo.close();
       });
     });
 
@@ -477,11 +531,17 @@
       botao.addEventListener('click', function () {
         const hoje = isoHoje();
         aplicarPeriodo(hoje.slice(0, 8) + '01', hoje);
+        modalPeriodo.close();
       });
     });
 
     $('#exportar').addEventListener('click', exportar);
     $('#imprimir').addEventListener('click', function () { window.print(); });
+
+    $('#filtro-veiculo').addEventListener('change', function () {
+      estado.veiculoId = $('#filtro-veiculo').value;
+      carregar();
+    });
 
     $('#sair').addEventListener('click', function () {
       sessionStorage.removeItem(CHAVE_SESSAO);
@@ -515,6 +575,7 @@
       $('#conteudo').hidden = false;
       $('#carregando').hidden = true;
       ligarEventos();
+      carregarVeiculos();
       aplicarPeriodo(isoMenos(30), isoHoje());
     } catch (erro) {
       sessionStorage.removeItem(CHAVE_SESSAO);

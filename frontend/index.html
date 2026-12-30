@@ -11,7 +11,7 @@
   </style>
   <link rel="icon" type="image/png" href="./icone-192.png">
   <link rel="apple-touch-icon" href="./icone-192.png">
-  <meta name="theme-color" content="#0f1419">
+  <meta name="theme-color" content="#f5f7fa">
   <link rel="manifest" href="./manifest.json">
 </head>
 
@@ -114,7 +114,7 @@
         <div class="destaque-contagem" id="destaque-mov-contagem"></div>
         <table class="tabela">
           <thead>
-            <tr><th>ID</th><th>Veiculo</th><th>Solicitante</th><th>Status</th><th>Solicitada</th></tr>
+            <tr><th>ID</th><th>Veiculo</th><th>Solicitante</th><th>Status</th><th>Solicitada</th><th>Destino</th><th>Acoes</th></tr>
           </thead>
           <tbody id="corpo-destaque-mov"></tbody>
         </table>
@@ -126,6 +126,12 @@
           <label>Veiculo
             <select name="veiculo_id" data-select-veiculo="" required=""></select>
           </label>
+        </div>
+        <div class="grade" id="grade-destinos">
+          <label>Destinos</label>
+          <div class="checks" id="checks-destinos">
+            <span class="vazio">Carregando destinos...</span>
+          </div>
         </div>
         <button type="submit">Solicitar</button>
       </form>
@@ -156,7 +162,7 @@
         <button id="marcar-atrasadas" type="button" class="secundario" data-acao="marcarAtrasadas">Marcar atrasadas</button>
         <table class="tabela">
           <thead>
-            <tr><th>ID</th><th>Veiculo</th><th>Marca/Modelo</th><th>Solicitante</th><th>Status</th><th>Solicitada</th><th>Saida</th><th>Retorno</th><th>Atrasada</th><th>Acoes</th></tr>
+            <tr><th>ID</th><th>Veiculo</th><th>Marca/Modelo</th><th>Solicitante</th><th>Status</th><th>Solicitada</th><th>Saida</th><th>Retorno</th><th>Horario de Retorno</th><th>Acoes</th></tr>
           </thead>
           <tbody id="corpo-movimentacoes"></tbody>
         </table>

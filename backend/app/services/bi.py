@@ -39,7 +39,7 @@ def _tres(valor: Decimal | None) -> str:
 
 
 class BiServico:
-    """Recorta o periodo e devolve resumo, serie, quebras e CSV."""
+    """Recorta o periodo (e o veiculo) e devolve resumo, serie, quebras e CSV."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -63,18 +63,20 @@ class BiServico:
             datetime.combine(fim + timedelta(days=1), time.min),
         )
 
-    def resumo(self, inicio: date, fim: date) -> BiResumo:
+    def resumo(
+        self, inicio: date, fim: date, veiculo_id: int | None = None
+    ) -> BiResumo:
         ini, limite = self._janela(inicio, fim)
 
-        movimentacoes = self.bi.movimentacoes_por_status(ini, limite)
+        movimentacoes = self.bi.movimentacoes_por_status(ini, limite, veiculo_id)
         abastecimentos, litros, valor_abastecimento = self.bi.abastecimentos_totais(
-            ini, limite
+            ini, limite, veiculo_id
         )
-        ordens = self.bi.ordens_por_status(ini, limite)
-        valor_manutencao = self.bi.ordens_concluidas_valor(ini, limite)
-        tipos = self.bi.ocorrencias_por_tipo(ini, limite)
-        status_ocorrencia = self.bi.ocorrencias_por_status(ini, limite)
-        km = self.bi.km_rodados(ini, limite)
+        ordens = self.bi.ordens_por_status(ini, limite, veiculo_id)
+        valor_manutencao = self.bi.ordens_concluidas_valor(ini, limite, veiculo_id)
+        tipos = self.bi.ocorrencias_por_tipo(ini, limite, veiculo_id)
+        status_ocorrencia = self.bi.ocorrencias_por_status(ini, limite, veiculo_id)
+        km = self.bi.km_rodados(ini, limite, veiculo_id)
 
         custo = valor_abastecimento + valor_manutencao
 
@@ -89,7 +91,9 @@ class BiServico:
             movimentacoes_canceladas=movimentacoes.get(
                 StatusMovimentacao.CANCELADA.value, 0
             ),
-            movimentacoes_atrasadas=self.bi.movimentacoes_atrasadas(ini, limite),
+            movimentacoes_atrasadas=self.bi.movimentacoes_atrasadas(
+                ini, limite, veiculo_id
+            ),
             abastecimentos_total=abastecimentos,
             litros_total=litros,
             valor_abastecimento=valor_abastecimento,
@@ -107,19 +111,29 @@ class BiServico:
                 + status_ocorrencia.get(StatusOcorrencia.EM_ANALISE.value, 0)
             ),
             km_rodados=km,
+            km_por_litro=(
+                (Decimal(km) / litros).quantize(Decimal("0.001"))
+                if litros and km
+                else None
+            ),
             custo_total=custo,
             custo_por_km=((custo / km).quantize(Decimal("0.01")) if km else None),
         )
 
     def _serie(
-        self, inicio: date, fim: date, ini: datetime, limite: datetime
+        self,
+        inicio: date,
+        fim: date,
+        ini: datetime,
+        limite: datetime,
+        veiculo_id: int | None = None,
     ) -> list[BiPontoSerie]:
-        saidas = self.bi.serie_saidas(ini, limite)
-        retornos = self.bi.serie_retornos(ini, limite)
-        abastecimentos = self.bi.serie_abastecimentos(ini, limite)
-        abertas = self.bi.serie_ordens_abertas(ini, limite)
-        concluidas = self.bi.serie_ordens_concluidas(ini, limite)
-        ocorrencias = self.bi.serie_ocorrencias(ini, limite)
+        saidas = self.bi.serie_saidas(ini, limite, veiculo_id)
+        retornos = self.bi.serie_retornos(ini, limite, veiculo_id)
+        abastecimentos = self.bi.serie_abastecimentos(ini, limite, veiculo_id)
+        abertas = self.bi.serie_ordens_abertas(ini, limite, veiculo_id)
+        concluidas = self.bi.serie_ordens_concluidas(ini, limite, veiculo_id)
+        ocorrencias = self.bi.serie_ocorrencias(ini, limite, veiculo_id)
 
         pontos: list[BiPontoSerie] = []
         total = (fim - inicio).days + 1
@@ -144,18 +158,23 @@ class BiServico:
         return pontos
 
     def _consumo(
-        self, ini: datetime, limite: datetime, quantidade: int
+        self,
+        ini: datetime,
+        limite: datetime,
+        quantidade: int,
+        veiculo_id: int | None = None,
     ) -> list[BiConsumoVeiculo]:
-        km = self.bi.km_por_veiculo(ini, limite)
+        km = self.bi.km_por_veiculo(ini, limite, veiculo_id)
         itens: list[BiConsumoVeiculo] = []
-        for veiculo_id, placa, modelo, total, litros, valor in (
-            self.bi.consumo_por_veiculo(ini, limite, quantidade)
+        for id_veiculo, placa, marca, modelo, total, litros, valor in (
+            self.bi.consumo_por_veiculo(ini, limite, quantidade, veiculo_id)
         ):
-            rodados = km.get(veiculo_id, 0)
+            rodados = km.get(id_veiculo, 0)
             itens.append(
                 BiConsumoVeiculo(
-                    veiculo_id=veiculo_id,
+                    veiculo_id=id_veiculo,
                     placa=placa,
+                    marca=marca,
                     modelo=modelo,
                     abastecimentos=total,
                     litros=litros,
@@ -176,10 +195,16 @@ class BiServico:
         return itens
 
     def _custo(
-        self, ini: datetime, limite: datetime, quantidade: int
+        self,
+        ini: datetime,
+        limite: datetime,
+        quantidade: int,
+        veiculo_id: int | None = None,
     ) -> list[BiCustoVeiculo]:
-        abastecimento = self.bi.custo_abastecimento_por_veiculo(ini, limite)
-        manutencao = self.bi.custo_manutencao_por_veiculo(ini, limite)
+        abastecimento = self.bi.custo_abastecimento_por_veiculo(
+            ini, limite, veiculo_id
+        )
+        manutencao = self.bi.custo_manutencao_por_veiculo(ini, limite, veiculo_id)
         ids = sorted(
             set(abastecimento) | set(manutencao),
             key=lambda chave: (
@@ -191,14 +216,15 @@ class BiServico:
         nomes = self.bi.veiculos_por_ids(ids)
 
         itens: list[BiCustoVeiculo] = []
-        for veiculo_id in ids:
-            placa, modelo = nomes.get(veiculo_id, ("-", "-"))
-            gasto_abastecimento = abastecimento.get(veiculo_id, Decimal("0"))
-            gasto_manutencao = manutencao.get(veiculo_id, Decimal("0"))
+        for id_veiculo in ids:
+            placa, marca, modelo = nomes.get(id_veiculo, ("-", "-", "-"))
+            gasto_abastecimento = abastecimento.get(id_veiculo, Decimal("0"))
+            gasto_manutencao = manutencao.get(id_veiculo, Decimal("0"))
             itens.append(
                 BiCustoVeiculo(
-                    veiculo_id=veiculo_id,
+                    veiculo_id=id_veiculo,
                     placa=placa,
+                    marca=marca,
                     modelo=modelo,
                     abastecimento=gasto_abastecimento,
                     manutencao=gasto_manutencao,
@@ -207,30 +233,41 @@ class BiServico:
             )
         return itens
 
-    def _hodometro(self) -> list[BiHodometroVeiculo]:
+    def _hodometro(self, veiculo_id: int | None = None) -> list[BiHodometroVeiculo]:
         """Numero atual do hodometro de cada veiculo ativo."""
         return [
             BiHodometroVeiculo(
-                veiculo_id=veiculo_id,
+                veiculo_id=id_veiculo,
                 placa=placa,
+                marca=marca,
                 modelo=modelo,
                 hodometro_atual=atual,
             )
-            for veiculo_id, placa, modelo, atual in self.bi.hodometro_por_veiculo()
+            for id_veiculo, placa, marca, modelo, atual in self.bi.hodometro_por_veiculo(
+                veiculo_id
+            )
         ]
 
-    def completo(self, inicio: date, fim: date, quantidade: int = 10) -> BiSaida:
+    def completo(
+        self,
+        inicio: date,
+        fim: date,
+        quantidade: int = 10,
+        veiculo_id: int | None = None,
+    ) -> BiSaida:
         ini, limite = self._janela(inicio, fim)
 
-        tipos = self.bi.ocorrencias_por_tipo(ini, limite)
-        status_ocorrencia = self.bi.ocorrencias_por_status(ini, limite)
-        status_ordem = self.bi.ordens_por_status(ini, limite)
-        status_movimentacao = self.bi.movimentacoes_por_status(ini, limite)
+        tipos = self.bi.ocorrencias_por_tipo(ini, limite, veiculo_id)
+        status_ocorrencia = self.bi.ocorrencias_por_status(ini, limite, veiculo_id)
+        status_ordem = self.bi.ordens_por_status(ini, limite, veiculo_id)
+        status_movimentacao = self.bi.movimentacoes_por_status(
+            ini, limite, veiculo_id
+        )
 
         return BiSaida(
             gerado_em=datetime.now(),
-            resumo=self.resumo(inicio, fim),
-            serie=self._serie(inicio, fim, ini, limite),
+            resumo=self.resumo(inicio, fim, veiculo_id),
+            serie=self._serie(inicio, fim, ini, limite, veiculo_id),
             por_tipo_ocorrencia={
                 membro.value: tipos.get(membro.value, 0) for membro in TipoOcorrencia
             },
@@ -246,13 +283,13 @@ class BiServico:
                 membro.value: status_movimentacao.get(membro.value, 0)
                 for membro in StatusMovimentacao
             },
-            consumo_por_veiculo=self._consumo(ini, limite, quantidade),
-            custo_por_veiculo=self._custo(ini, limite, quantidade),
-            hodometro_por_veiculo=self._hodometro(),
+            consumo_por_veiculo=self._consumo(ini, limite, quantidade, veiculo_id),
+            custo_por_veiculo=self._custo(ini, limite, quantidade, veiculo_id),
+            hodometro_por_veiculo=self._hodometro(veiculo_id),
         )
 
-    def csv(self, inicio: date, fim: date) -> str:
-        dados = self.completo(inicio, fim)
+    def csv(self, inicio: date, fim: date, veiculo_id: int | None = None) -> str:
+        dados = self.completo(inicio, fim, veiculo_id=veiculo_id)
         buffer = io.StringIO()
         escritor = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
 
@@ -273,6 +310,7 @@ class BiServico:
         escritor.writerow(["Movimentacoes canceladas", r.movimentacoes_canceladas])
         escritor.writerow(["Movimentacoes atrasadas", r.movimentacoes_atrasadas])
         escritor.writerow(["Km rodados", r.km_rodados])
+        escritor.writerow(["Km por litro", _tres(r.km_por_litro)])
         escritor.writerow(["Abastecimentos", r.abastecimentos_total])
         escritor.writerow(["Litros", _tres(r.litros_total)])
         escritor.writerow(["Valor de abastecimento", _dois(r.valor_abastecimento)])
@@ -308,12 +346,13 @@ class BiServico:
 
         escritor.writerow(["Consumo por veiculo"])
         escritor.writerow([
-            "Veiculo", "Placa", "Modelo", "Abastecimentos", "Litros", "Valor",
-            "Km rodados", "Km por litro", "Custo por km",
+            "ID Veiculo", "Placa", "Marca/Modelo", "Abastecimentos", "Litros",
+            "Valor", "Km rodados", "Km por litro", "Custo por km",
         ])
         for item in dados.consumo_por_veiculo:
             escritor.writerow([
-                item.veiculo_id, item.placa, item.modelo, item.abastecimentos,
+                item.veiculo_id, item.placa, f"{item.marca} {item.modelo}",
+                item.abastecimentos,
                 _tres(item.litros), _dois(item.valor), item.km_rodados,
                 _tres(item.km_por_litro), _dois(item.custo_por_km),
             ])
@@ -321,21 +360,23 @@ class BiServico:
 
         escritor.writerow(["Custo por veiculo"])
         escritor.writerow([
-            "Veiculo", "Placa", "Modelo", "Abastecimento", "Manutencao", "Total",
+            "ID Veiculo", "Placa", "Marca/Modelo", "Abastecimento", "Manutencao",
+            "Total",
         ])
         for item in dados.custo_por_veiculo:
             escritor.writerow([
-                item.veiculo_id, item.placa, item.modelo,
+                item.veiculo_id, item.placa, f"{item.marca} {item.modelo}",
                 _dois(item.abastecimento), _dois(item.manutencao),
                 _dois(item.total),
             ])
         escritor.writerow([])
 
         escritor.writerow(["Hodometro por veiculo"])
-        escritor.writerow(["Veiculo", "Placa", "Modelo", "Hodometro atual"])
+        escritor.writerow(["ID Veiculo", "Placa", "Marca/Modelo", "Hodometro atual"])
         for item in dados.hodometro_por_veiculo:
             escritor.writerow([
-                item.veiculo_id, item.placa, item.modelo, item.hodometro_atual,
+                item.veiculo_id, item.placa, f"{item.marca} {item.modelo}",
+                item.hodometro_atual,
             ])
         escritor.writerow([])
 

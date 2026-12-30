@@ -24,6 +24,7 @@ from app.schemas.movimentacao import (
     MovimentacaoIniciar,
     MovimentacaoSolicitar,
 )
+from app.services.destino import DestinoServico
 
 HORA_LIMITE_EXPEDIENTE = time(22, 0)
 
@@ -36,6 +37,7 @@ class MovimentacaoServico:
         self.movimentacoes = MovimentacaoRepositorio(db)
         self.veiculos = VeiculoRepositorio(db)
         self.motoristas = MotoristaRepositorio(db)
+        self.destinos = DestinoServico(db)
 
     def obter(self, movimentacao_id: int) -> Movimentacao:
         movimentacao = self.movimentacoes.obter(movimentacao_id)
@@ -78,6 +80,7 @@ class MovimentacaoServico:
                 "status": StatusMovimentacao.PENDENTE,
             }
         )
+        self.destinos.registrar_da_solicitacao(movimentacao.id, dados.destinos)
         self.db.commit()
         return movimentacao
 
@@ -168,11 +171,12 @@ class MovimentacaoServico:
         dados: MovimentacaoIniciar,
         *,
         usuario_id: int,
+        perfil: PerfilUsuario | None = None,
     ) -> Movimentacao:
         movimentacao = self.movimentacoes.obter_para_atualizacao(movimentacao_id)
         if movimentacao is None:
             raise NaoEncontrado("Movimentacao nao encontrada.")
-        self._garantir_solicitante(movimentacao, usuario_id)
+        self._garantir_solicitante(movimentacao, usuario_id, perfil)
         if movimentacao.status != StatusMovimentacao.APROVADA:
             raise Conflito(
                 "Somente movimentacao aprovada pode iniciar viagem "
@@ -222,11 +226,12 @@ class MovimentacaoServico:
         dados: MovimentacaoEncerrar,
         *,
         usuario_id: int,
+        perfil: PerfilUsuario | None = None,
     ) -> Movimentacao:
         movimentacao = self.movimentacoes.obter_para_atualizacao(movimentacao_id)
         if movimentacao is None:
             raise NaoEncontrado("Movimentacao nao encontrada.")
-        self._garantir_solicitante(movimentacao, usuario_id)
+        self._garantir_solicitante(movimentacao, usuario_id, perfil)
         if movimentacao.status != StatusMovimentacao.ATIVO:
             raise Conflito(
                 "Somente viagem ativa pode ser encerrada "
@@ -285,6 +290,7 @@ class MovimentacaoServico:
             movimentacao,
             {
                 "status": StatusMovimentacao.ENTREGUE,
+                "encerrada_em": datetime.now(timezone.utc),
                 "usuario_portaria_id": usuario_portaria_id,
             },
         )
@@ -318,8 +324,15 @@ class MovimentacaoServico:
         self.db.commit()
         return movimentacao
 
-    def _garantir_solicitante(self, movimentacao: Movimentacao, usuario_id: int) -> None:
+    def _garantir_solicitante(
+        self,
+        movimentacao: Movimentacao,
+        usuario_id: int,
+        perfil: PerfilUsuario | None = None,
+    ) -> None:
         """Somente o solicitante da movimentacao registra hodometros e encerra."""
+        if perfil is PerfilUsuario.ADMINISTRADOR:
+            return
         if movimentacao.usuario_solicitante_id != usuario_id:
             raise RegraNegada(
                 "Somente o solicitante da movimentacao pode fazer isso."
@@ -482,8 +495,13 @@ class MovimentacaoServico:
                 ).scalars()
             )
 
+        destinos = self.destinos.nomes_por_movimentacoes(
+            [item.id for item in lista]
+        )
+
         for item in lista:
             item.motorista_nome = nomes.get(item.motorista_id)
             item.veiculo_placa = placas.get(item.veiculo_id)
             item.veiculo_marca_modelo = modelos.get(item.veiculo_id)
             item.tem_anotacao = item.id in com_anotacao
+            item.destinos = destinos.get(item.id, [])

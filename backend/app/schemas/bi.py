@@ -28,6 +28,7 @@ class BiPontoSerie(SchemaSaida):
 class BiConsumoVeiculo(SchemaSaida):
     veiculo_id: int = Field(gt=0)
     placa: str
+    marca: str
     modelo: str
     abastecimentos: int = Field(ge=0)
     litros: Decimal = Field(ge=0)
@@ -40,6 +41,7 @@ class BiConsumoVeiculo(SchemaSaida):
 class BiCustoVeiculo(SchemaSaida):
     veiculo_id: int = Field(gt=0)
     placa: str
+    marca: str
     modelo: str
     abastecimento: Decimal = Field(ge=0)
     manutencao: Decimal = Field(ge=0)
@@ -51,6 +53,7 @@ class BiHodometroVeiculo(SchemaSaida):
 
     veiculo_id: int = Field(gt=0)
     placa: str
+    marca: str
     modelo: str
     hodometro_atual: int = Field(ge=0)
 
@@ -78,6 +81,7 @@ class BiResumo(SchemaSaida):
     ocorrencias_abertas: int = Field(ge=0)
 
     km_rodados: int = Field(ge=0)
+    km_por_litro: Decimal | None = None
     custo_total: Decimal = Field(ge=0)
     custo_por_km: Decimal | None = None
 

@@ -23,13 +23,15 @@ const PODE = {
   statusOcorrencia: ['administrador', 'portaria'],
   anexoOcorrencia: ['administrador', 'solicitante'],
   manutencao: ['administrador', 'gestor'],
+  gerenciarDestinos: ['administrador'],
+  verDestino: ['administrador', 'gestor', 'portaria', 'solicitante'],
 };
 
 const ABAS_POR_PERFIL = {
   administrador: ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'],
   gestor: ['painel', 'veiculos', 'movimentacoes', 'abastecimentos', 'ocorrencias', 'manutencoes'],
   portaria: ['veiculos', 'movimentacoes', 'vistorias'],
-  solicitante: ['veiculos', 'movimentacoes', 'abastecimentos', 'ocorrencias'],
+  solicitante: ['veiculos', 'movimentacoes', 'ocorrencias'],
 };
 
 const ABAS_FIXAS = ['painel', 'veiculos', 'movimentacoes', 'vistorias', 'abastecimentos', 'ocorrencias', 'manutencoes'];
@@ -61,6 +63,16 @@ function dataHora(valor) {
   return data.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+function horaRetorno(movimentacao) {
+  if (!movimentacao || !movimentacao.encerrada_em) return '-';
+  const retorno = new Date(movimentacao.encerrada_em);
+  if (Number.isNaN(retorno.getTime())) return String(movimentacao.encerrada_em);
+  const solicitada = new Date(movimentacao.solicitada_em);
+  const mesmoDia = solicitada.toLocaleDateString('pt-BR') === retorno.toLocaleDateString('pt-BR');
+  if (mesmoDia) return retorno.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return retorno.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
 function moeda(valor) {
   const numero = Number(valor);
   if (!Number.isFinite(numero)) return texto(valor);
@@ -75,8 +87,10 @@ function selo(valor) {
 }
 
 function pode(acao) {
+  if (!estado.sessao) return false;
+  if (estado.sessao.perfil === 'administrador') return true;
   const perfis = PODE[acao];
-  if (!perfis || !estado.sessao) return false;
+  if (!perfis) return false;
   return perfis.includes(estado.sessao.perfil);
 }
 
@@ -674,7 +688,7 @@ function acoesMovimentacao(movimentacao) {
         },
       },
     ];
-    if (estado.sessao && estado.sessao.perfil === 'solicitante') {
+    if (estado.sessao && (estado.sessao.perfil === 'solicitante' || estado.sessao.perfil === 'administrador')) {
       botoes.push({
         rotulo: 'Cancelar',
         acao: 'cancelar',
@@ -785,26 +799,57 @@ function acoesMovimentacao(movimentacao) {
       {
         rotulo: 'Anotar',
         acao: 'anotar',
-        aoClicar: async () => {
-          const valor = await abrirModal({
-            titulo: 'Motivo da recusa',
-            texto: `Movimentacao #${movimentacao.id}`,
-            rotulo: 'Motivo da recusa',
-            confirmar: 'Anotar',
-            validar: (bruto) => (bruto.trim() ? '' : 'Escreva o motivo da recusa.'),
-          });
-          if (valor === null) return;
-          try {
-            await requisitar('POST', `/movimentacoes/${movimentacao.id}/anotacoes`, { texto: valor.trim() });
-            await carregarMovimentacoes(estado.movimentacoes.pagina);
-          } catch (erro) {
-            avisarErro(erro.message);
-          }
-        },
+        aoClicar: () => escolherMotivoRecusa(movimentacao),
       },
     ];
   }
   return [];
+}
+
+const MOTIVOS_RECUSA = [
+  'Carro indisponivel',
+  'Carro nao liberado pelo gestor',
+  'Carro em manutencao',
+];
+
+function escolherMotivoRecusa(movimentacao) {
+  const dialogo = document.createElement('dialog');
+  dialogo.className = 'modal';
+  dialogo.innerHTML = [
+    '<div class="modal-cartao">',
+    `<h2 class="modal-titulo">Motivo da recusa - #${movimentacao.id}</h2>`,
+    '<p class="modal-texto">Escolha o motivo pre-definido da recusa.</p>',
+    '<div class="modal-motivos"></div>',
+    '<div class="modal-acoes"><button type="button" class="secundario modal-cancelar">Cancelar</button></div>',
+    '</div>',
+  ].join('');
+  document.body.appendChild(dialogo);
+
+  const fechar = () => dialogo.remove();
+  $('.modal-cancelar', dialogo).addEventListener('click', fechar);
+  dialogo.addEventListener('click', (evento) => {
+    if (evento.target === dialogo) fechar();
+  });
+  dialogo.showModal();
+
+  const acoes = $('.modal-motivos', dialogo);
+  acoes.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+  MOTIVOS_RECUSA.forEach((motivo) => {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.textContent = motivo;
+    botao.addEventListener('click', async () => {
+      try {
+        await requisitar('POST', `/movimentacoes/${movimentacao.id}/anotacoes`, { texto: motivo });
+        fechar();
+        await carregarMovimentacoes(estado.movimentacoes.pagina);
+      } catch (erro) {
+        fechar();
+        avisarErro(erro.message);
+      }
+    });
+    acoes.appendChild(botao);
+  });
 }
 
 async function abrirAnotacoes(movimentacao) {
@@ -853,6 +898,46 @@ async function abrirAnotacoes(movimentacao) {
   }
 }
 
+function acoesComDestino(movimentacao) {
+  const botoes = acoesMovimentacao(movimentacao);
+  const viagemEncerrada =
+    movimentacao.status === 'entregue' || movimentacao.status === 'encerrada';
+  if (viagemEncerrada) {
+    botoes.push({
+      rotulo: 'Destino',
+      acao: 'verDestino',
+      aoClicar: () => abrirDestino(movimentacao),
+    });
+  }
+  return botoes;
+}
+
+async function abrirDestino(movimentacao) {
+  const lista = Array.isArray(movimentacao.destinos)
+    ? movimentacao.destinos.filter(Boolean)
+    : [];
+  const texto = lista.length
+    ? lista.join(' | ')
+    : 'Nenhum destino informado nesta solicitacao.';
+  try {
+    await abrirModal({
+      titulo: `Destino - movimentacao #${movimentacao.id}`,
+      texto,
+      confirmar: 'Fechar',
+    });
+  } catch (erro) {
+    window.alert(`Destino - movimentacao #${movimentacao.id}\n${texto}`);
+  }
+}
+
+function ocultarVincularOcorrencia() {
+  const ehSolicitante = !!(estado.sessao && estado.sessao.perfil === 'solicitante');
+  const campo = document.getElementById('ocorrencia-movimentacao');
+  if (!campo) return;
+  const alvo = campo.closest('label') || campo;
+  alvo.hidden = ehSolicitante;
+}
+
 function renderMovimentacoes() {
   const corpo = $('#corpo-movimentacoes');
   corpo.innerHTML = '';
@@ -861,7 +946,7 @@ function renderMovimentacoes() {
     return;
   }
   estado.movimentacoes.itens.forEach((movimentacao) => {
-    const acoes = celulaAcoes(acoesMovimentacao(movimentacao));
+    const acoes = celulaAcoes(acoesComDestino(movimentacao));
     corpo.appendChild(linha([
       movimentacao.id,
       movimentacao.veiculo_placa || movimentacao.veiculo_id,
@@ -871,7 +956,7 @@ function renderMovimentacoes() {
       dataHora(movimentacao.solicitada_em),
       movimentacao.hodometro_saida === null ? '-' : movimentacao.hodometro_saida,
       movimentacao.hodometro_retorno === null ? '-' : movimentacao.hodometro_retorno,
-      movimentacao.atrasada ? 'sim' : 'nao',
+      horaRetorno(movimentacao),
       acoes,
     ]));
   });
@@ -915,7 +1000,11 @@ async function carregarDestaqueMovimentacoes() {
       movimentacao.veiculo_placa || movimentacao.veiculo_id,
       movimentacao.motorista_nome || movimentacao.motorista_id,
       selo(movimentacao.status),
-      dataHora(movimentacao.solicitada_em)
+      dataHora(movimentacao.solicitada_em),
+      movimentacao.destinos && movimentacao.destinos.length
+        ? movimentacao.destinos.join(', ')
+        : '-',
+      celulaAcoes(acoesComDestino(movimentacao))
     ]));
   });
 }
@@ -1071,6 +1160,7 @@ function abrirDetalheOcorrencia(id) {
 async function abrirOcorrencia(id) {
   estado.ocorrencias.selecionada = id;
   abrirDetalheOcorrencia(id);
+  ocultarVincularOcorrencia();
   $('#ocorrencia-movimentacao').value = '';
   await listarAnexosOcorrencia();
 }
@@ -1279,6 +1369,22 @@ function aplicarPermissoes() {
     }
     botao.hidden = !(permitidas && permitidas.includes(nome));
   });
+
+  ocultarVincularOcorrencia();
+
+  const secaoMovimentacoes =
+    $('#aba-movimentacoes') ||
+    ($('#form-movimentacao') ? $('#form-movimentacao').closest('section') : null);
+  if (secaoMovimentacoes) {
+    secaoMovimentacoes.classList.toggle(
+      'so-solicitar',
+      !!(estado.sessao && estado.sessao.perfil === 'solicitante')
+    );
+  }
+
+  if (typeof window.revelarCartaoDestinos === 'function') {
+    window.revelarCartaoDestinos();
+  }
 }
 
 function ligarEventos() {
@@ -1329,6 +1435,7 @@ function ligarEventos() {
     try {
       await requisitar('POST', '/movimentacoes', {
         veiculo_id: Number(dados.get('veiculo_id')),
+        destinos: $$('#checks-destinos input:checked').map((item) => item.value),
       });
       evento.target.reset();
       aplicarPermissoes();
@@ -1587,6 +1694,7 @@ async function iniciar() {
   }
 
   await carregarVeiculosSelect();
+  await carregarOpcoesDestinos();
   const permitidas = ABAS_POR_PERFIL[estado.sessao.perfil] || ['painel'];
   const inicial = permitidas.find((nome) => $(`[data-aba="${nome}"]`)) || 'painel';
   ativarAba(inicial);
@@ -2559,4 +2667,302 @@ document.addEventListener('DOMContentLoaded', iniciar);
     }
     aplicar();
   });
+})();
+
+/* === Atualizacao automatica: recarrega a aba ativa sem F5 === */
+(function () {
+  'use strict';
+
+  const INTERVALO_ATUALIZACAO_MS = 15000;
+
+  function tick() {
+    if (typeof estado === 'undefined' || !estado.sessao) return;
+    if (document.hidden) return;
+    if (document.querySelector('dialog[open]')) return;
+    const aba = estado.aba;
+    if (aba === 'movimentacoes') {
+      carregarMovimentacoes(estado.movimentacoes.pagina).catch(() => {});
+    } else if (aba === 'veiculos') {
+      carregarVeiculos(estado.veiculos.pagina).catch(() => {});
+    } else if (aba === 'abastecimentos') {
+      carregarAbastecimentos(estado.abastecimentos.pagina).catch(() => {});
+    } else if (aba === 'ocorrencias') {
+      carregarOcorrencias(estado.ocorrencias.pagina).catch(() => {});
+    } else if (aba === 'manutencoes') {
+      carregarManutencoes(estado.manutencoes.pagina).catch(() => {});
+    } else if (aba === 'painel') {
+      if (typeof carregarPainel === 'function') carregarPainel();
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) tick();
+  });
+
+  setInterval(tick, INTERVALO_ATUALIZACAO_MS);
+})();
+/* === Destinos: catalogo do administrador e checkboxes da solicitacao === */
+async function carregarOpcoesDestinos() {
+  const caixa = $('#checks-destinos');
+  if (!caixa) return;
+  try {
+    const lista = await requisitar('GET', '/destinos');
+    estado.destinos = Array.isArray(lista) ? lista : [];
+    caixa.innerHTML = '';
+    if (!estado.destinos.length) {
+      const vazio = document.createElement('span');
+      vazio.className = 'vazio';
+      vazio.textContent = 'Nenhum destino cadastrado.';
+      caixa.appendChild(vazio);
+      return;
+    }
+    estado.destinos.forEach((destino) => {
+      const etiqueta = document.createElement('label');
+      const item = document.createElement('input');
+      item.type = 'checkbox';
+      item.name = 'destinos';
+      item.value = destino.nome;
+      const descritivo = document.createElement('span');
+      descritivo.textContent = destino.nome;
+      etiqueta.append(item, descritivo);
+      caixa.appendChild(etiqueta);
+    });
+  } catch (erro) {
+    caixa.innerHTML = '<span class="vazio">Destinos indisponiveis.</span>';
+  }
+}
+
+(function () {
+  'use strict';
+
+  function linhaSimples(valores) {
+    const tr = document.createElement('tr');
+    valores.forEach((valor) => {
+      const td = document.createElement('td');
+      if (valor instanceof Node) td.appendChild(valor);
+      else td.textContent = valor === null || valor === undefined ? '-' : String(valor);
+      tr.appendChild(td);
+    });
+    return tr;
+  }
+
+  async function renderDestinos() {
+    const corpo = document.getElementById('corpo-destinos');
+    if (!corpo) return;
+    const lista = await requisitar('GET', '/destinos');
+    corpo.innerHTML = '';
+    if (!lista.length) {
+      corpo.appendChild(linhaSimples(['-', 'nenhum destino', '-']));
+      return;
+    }
+    lista.forEach((destino) => {
+      const acoes = celulaAcoes([
+        {
+          rotulo: 'Editar',
+          acao: 'gerenciarDestinos',
+          aoClicar: async () => {
+            let novoNome = null;
+            try {
+              novoNome = await abrirModal({
+                titulo: 'Renomear destino',
+                texto: `Nome atual: ${destino.nome}`,
+                rotulo: 'Novo nome',
+                confirmar: 'Salvar',
+                validar: (bruto) => (bruto.trim() ? '' : 'Informe o novo nome.'),
+              });
+            } catch (erroModal) {
+              novoNome = window.prompt(`Renomear o destino "${destino.nome}" para:`);
+            }
+            if (novoNome === null) return;
+            const limpo = String(novoNome).trim();
+            if (!limpo) return;
+            try {
+              await requisitar('PATCH', `/destinos/${destino.id}`, { nome: limpo });
+              await renderDestinos();
+              await carregarOpcoesDestinos();
+            } catch (erroSalvar) {
+              avisarErro(erroSalvar.message);
+            }
+          },
+        },
+        {
+          rotulo: 'Remover',
+          acao: 'gerenciarDestinos',
+          aoClicar: async () => {
+            let confirmado = false;
+            try {
+              const resposta = await abrirModal({
+                titulo: 'Remover destino',
+                texto: `Remover o destino "${destino.nome}"? Movimentacoes antigas mantem o destino gravado.`,
+                confirmar: 'Remover',
+                cancelar: 'Cancelar',
+              });
+              confirmado = resposta !== null;
+            } catch (erro) {
+              confirmado = window.confirm(`Remover o destino "${destino.nome}"?`);
+            }
+            if (!confirmado) return;
+            try {
+              await requisitar('DELETE', `/destinos/${destino.id}`);
+              await renderDestinos();
+              await carregarOpcoesDestinos();
+            } catch (erro) {
+              avisarErro(erro.message);
+            }
+          },
+        },
+      ]);
+      corpo.appendChild(linhaSimples([destino.id, destino.nome, acoes]));
+    });
+  }
+
+  function montarCartaoDestinos() {
+    const secao = document.getElementById('aba-movimentacoes');
+    if (!secao || document.getElementById('cartao-destinos')) return;
+    const cartao = document.createElement('div');
+    cartao.className = 'cartao';
+    cartao.id = 'cartao-destinos';
+    cartao.hidden = true;
+
+    const titulo = document.createElement('h2');
+    titulo.textContent = 'Destinos das solicitacoes';
+    cartao.appendChild(titulo);
+
+    const nota = document.createElement('p');
+    nota.className = 'nota';
+    nota.textContent = 'Opcoes que aparecem como checkboxes na hora de solicitar o veiculo.';
+    cartao.appendChild(nota);
+
+    const bloco = document.createElement('div');
+    bloco.style.cssText = 'display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;';
+    const entrada = document.createElement('input');
+    entrada.id = 'novo-destino-nome';
+    entrada.maxLength = 120;
+    entrada.placeholder = 'Ex.: Loja 07';
+    entrada.style.maxWidth = '260px';
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.id = 'adicionar-destino';
+    botao.textContent = 'Adicionar';
+    bloco.append(entrada, botao);
+    cartao.appendChild(bloco);
+
+    const tabela = document.createElement('table');
+    tabela.className = 'tabela';
+    tabela.innerHTML = '<thead><tr><th>ID</th><th>Destino</th><th>Acoes</th></tr></thead>';
+    const corpo = document.createElement('tbody');
+    corpo.id = 'corpo-destinos';
+    tabela.appendChild(corpo);
+    cartao.appendChild(tabela);
+
+    secao.appendChild(cartao);
+
+    botao.addEventListener('click', async () => {
+      const nome = entrada.value.trim();
+      if (!nome) {
+        window.alert('Informe o nome do destino.');
+        return;
+      }
+      try {
+        await requisitar('POST', '/destinos', { nome });
+        entrada.value = '';
+        await renderDestinos();
+        await carregarOpcoesDestinos();
+      } catch (erro) {
+        avisarErro(erro.message);
+      }
+    });
+  }
+
+  function revelarCartaoDestinos() {
+    const cartao = document.getElementById('cartao-destinos');
+    if (!cartao) return;
+    cartao.hidden = !pode('gerenciarDestinos');
+    if (!cartao.hidden) renderDestinos().catch((erro) => avisarErro(erro.message));
+  }
+
+  function montar() {
+    montarCartaoDestinos();
+    revelarCartaoDestinos();
+    window.revelarCartaoDestinos = revelarCartaoDestinos;
+    const alvo = document.getElementById('aba-movimentacoes');
+    if (alvo && typeof MutationObserver !== 'undefined') {
+      new MutationObserver(revelarCartaoDestinos).observe(alvo, {
+        attributes: true,
+        attributeFilter: ['hidden'],
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', montar);
+  } else {
+    montar();
+  }
+})();
+/* Pop-up: Destinos das solicitacoes */
+(function montarPopDestinos() {
+  let instalado = false;
+
+  function acharCartao() {
+    const secao = document.getElementById('aba-movimentacoes');
+    if (!secao) return null;
+    return Array.from(secao.querySelectorAll('.cartao')).find((elemento) => {
+      const titulo = elemento.querySelector('h2, h3');
+      return titulo && /destinos das solicitac/i.test(titulo.textContent || '');
+    });
+  }
+
+  function instalar() {
+    if (instalado || !suportaDialogo()) return;
+    const cartao = acharCartao();
+    if (!cartao) return;
+
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.id = 'botao-destinos';
+    const modelo = document.querySelector('.abrir-form');
+    botao.className = modelo ? modelo.className : 'secundario';
+    botao.textContent = 'Destinos das solicitacoes';
+    botao.hidden = !pode('gerenciarDestinos');
+    cartao.parentNode.insertBefore(botao, cartao);
+
+    const dialogo = document.createElement('dialog');
+    dialogo.className = 'modal';
+    dialogo.style.width = 'min(900px, calc(100vw - 2rem))';
+    const fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.className = 'secundario';
+    fechar.textContent = 'Fechar';
+    fechar.addEventListener('click', () => dialogo.close());
+    cartao.appendChild(fechar);
+    dialogo.appendChild(cartao);
+    document.body.appendChild(dialogo);
+
+    botao.addEventListener('click', () => {
+      cartao.hidden = false;
+      if (!dialogo.open) dialogo.showModal();
+    });
+    dialogo.addEventListener('click', (evento) => {
+      if (evento.target === dialogo) dialogo.close();
+    });
+
+    instalado = true;
+  }
+
+  const gatilho = () => {
+    instalar();
+    if (!instalado) {
+      [400, 1000, 2000, 3500].forEach((atraso) => window.setTimeout(instalar, atraso));
+      window.setTimeout(() => {
+        if (!instalado) console.warn('pop destinos: cartao nao encontrado');
+      }, 4500);
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', gatilho);
+  } else {
+    gatilho();
+  }
 })();
